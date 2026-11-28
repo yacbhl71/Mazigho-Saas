@@ -44,6 +44,9 @@ export function configureApi(targetApp: Express = app) {
   initServerMonitoring();
   targetApp.disable("x-powered-by");
   targetApp.use(securityHeaders);
+  targetApp.get("/health", (_req, res) => {
+    res.status(200).json({ ok: true, service: "mazigho-backend" });
+  });
   targetApp.use(configuredOwnerAccessRepair);
   targetApp.use("/generated", express.static(path.join(process.cwd(), "public/generated")));
   // Stripe requires the raw request body for signature verification.
