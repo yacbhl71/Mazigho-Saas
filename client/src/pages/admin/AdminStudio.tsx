@@ -117,6 +117,12 @@ type OwnerTransferTarget = {
   displayName: string;
   primaryDomain: string;
 };
+type LegacyDomainTarget = {
+  id: number;
+  displayName: string;
+  primaryDomain: string;
+  status: Exclude<ManagedStoreStatus, "setup">;
+};
 
 const emptyProvisioningDraft: ProvisioningDraftForm = {
   displayName: "",
@@ -336,6 +342,10 @@ export default function AdminStudio() {
   const [domainUpdateConfirmationName, setDomainUpdateConfirmationName] = useState("");
   const [domainUpdateValue, setDomainUpdateValue] = useState("");
   const [domainUpdateAcknowledged, setDomainUpdateAcknowledged] = useState(false);
+  const [legacyDomainTarget, setLegacyDomainTarget] = useState<LegacyDomainTarget | null>(null);
+  const [legacyDomainValue, setLegacyDomainValue] = useState("");
+  const [legacyDomainConfirmationName, setLegacyDomainConfirmationName] = useState("");
+  const [legacyDomainAcknowledged, setLegacyDomainAcknowledged] = useState(false);
   const [lifecycleTarget, setLifecycleTarget] = useState<LifecycleTarget | null>(null);
   const [lifecycleNextStatus, setLifecycleNextStatus] = useState<Exclude<ManagedStoreStatus, "setup">>("limited");
   const [lifecycleConfirmationName, setLifecycleConfirmationName] = useState("");
@@ -418,6 +428,7 @@ export default function AdminStudio() {
     page: registryPage,
     pageSize: registryPageSize,
   }, { refetchOnWindowFocus: false });
+  const legacyInventoryQuery = trpc.admin.studio.getInventory.useQuery({ page: 1, pageSize: 100 }, { refetchOnWindowFocus: false });
   const studioMediaUsageQuery = trpc.admin.studio.getStoreMediaUsage.useQuery(
     { storeId: mediaUsageTarget?.id ?? 0 },
     { enabled: mediaUsageTarget !== null, refetchOnWindowFocus: false, retry: false },
@@ -531,6 +542,18 @@ export default function AdminStudio() {
       utils.admin.studio.getPrivateStorefrontPreview.invalidate();
     },
     onError: error => toast.error(error.message || "Le domaine n’a pas pu être remplacé."),
+  });
+  const migrateLegacyStorePrimaryDomainMutation = trpc.admin.studio.migrateLegacyStorePrimaryDomain.useMutation({
+    onSuccess: result => {
+      toast.success(`Domaine remplacé pour ${result.store.displayName}. Le statut « ${result.store.status} » et les données de la boutique sont inchangés.`);
+      setLegacyDomainTarget(null);
+      setLegacyDomainValue("");
+      setLegacyDomainConfirmationName("");
+      setLegacyDomainAcknowledged(false);
+      void utils.admin.studio.getInventory.invalidate();
+      void utils.admin.studio.getCustomDomainRegistry.invalidate();
+    },
+    onError: error => toast.error(error.message || "Le domaine de la boutique existante n’a pas pu être remplacé."),
   });
   const activateGiftStoreMutation = trpc.admin.studio.activateGiftStore.useMutation({
     onSuccess: result => {
@@ -646,6 +669,7 @@ export default function AdminStudio() {
   });
   const inventory = inventoryQuery.data;
   const inventoryHighlights = inventory?.highlights ?? [];
+  const legacyDomainStores = useMemo(() => (legacyInventoryQuery.data?.highlights ?? []).filter(store => !store.isPlatformStore && (store.status === "active" || store.status === "limited")), [legacyInventoryQuery.data?.highlights]);
   const reviewByDraftId = useMemo(() => new Map((reviewsQuery.data ?? []).map(draft => [draft.id, draft.review])), [reviewsQuery.data]);
   const selectedFactoryModel = storeFactoryModels.find(model => model.id === draftForm.factoryModel) ?? storeFactoryModels[0];
   const selectedFactoryThemeLabel = draftForm.themePreset ? storefrontThemeLabels[draftForm.themePreset] : "Aucun thème prédéfini";
@@ -1370,6 +1394,9 @@ export default function AdminStudio() {
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-600">File de préparation</p><CardTitle className="mt-1 text-xl">Brouillons enregistrés</CardTitle><CardDescription className="mt-1">Une vue opérateur interne, sans activation automatique.</CardDescription></div><Button variant="ghost" size="icon" onClick={() => { draftsQuery.refetch(); reviewsQuery.refetch(); }} disabled={draftsQuery.isFetching || reviewsQuery.isFetching} aria-label="Actualiser les brouillons">{draftsQuery.isFetching || reviewsQuery.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}</Button></div></CardHeader>
                 <CardContent className="space-y-3">
+                  <div className="flex flex-col gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3"><Globe className="mt-0.5 h-5 w-5 shrink-0 text-indigo-700" /><div><p className="font-semibold text-indigo-950">Vous cherchez une boutique déjà existante ?</p><p className="mt-1 text-sm leading-5 text-indigo-900">{legacyInventoryQuery.isLoading ? "Inventaire historique en cours de lecture…" : `${legacyDomainStores.length} boutique${legacyDomainStores.length === 1 ? " historique" : "s historiques"} active${legacyDomainStores.length === 1 ? "" : "s"} ou limitée${legacyDomainStores.length === 1 ? "" : "s"} disponible${legacyDomainStores.length === 1 ? "" : "s"}.`}</p></div></div><Button type="button" variant="outline" className="shrink-0 border-indigo-300 bg-white text-indigo-900 hover:bg-indigo-100" onClick={() => document.getElementById("legacy-domain-section")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Accéder aux boutiques existantes</Button>
+                  </div>
                   {draftsQuery.isLoading || reviewsQuery.isLoading ? <div className="h-36 animate-pulse rounded-2xl bg-slate-100" /> : draftsQuery.isError || reviewsQuery.isError ? <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">Impossible de charger la revue des brouillons pour le moment.</div> : (draftsQuery.data ?? []).length === 0 ? <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm leading-6 text-slate-600"><p className="font-semibold text-slate-900">Aucun brouillon à préparer.</p><p className="mt-1">Créez une fiche de préparation à gauche lorsque vous aurez le premier client. Elle ne déclenchera aucune action externe.</p></div> : (draftsQuery.data ?? []).map(draft => {
                     const review = reviewByDraftId.get(draft.id);
                     const attentionChecks = review?.checks.filter(check => check.state === "attention") ?? [];
@@ -1389,6 +1416,21 @@ export default function AdminStudio() {
                       <DialogFooter><Button type="button" variant="outline" onClick={() => setPreflightDialogOpen(false)}>Fermer</Button></DialogFooter>
                     </DialogContent>
                   </Dialog>
+                  <div id="legacy-domain-section" className="mt-6 scroll-mt-6 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 md:p-5">
+                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                      <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">Boutiques existantes à retrouver</p><h3 className="mt-1 text-lg font-bold text-indigo-950">Remplacer l’adresse d’une boutique historique</h3><p className="mt-1 max-w-3xl text-sm leading-6 text-indigo-950/80">Cette vue cible uniquement les boutiques non plateforme déjà <strong>actives</strong> ou en accès <strong>limité</strong>. Elle ne crée pas de boutique et ne lance aucune activation.</p></div>
+                      <Badge className="w-fit border-0 bg-indigo-700 text-white hover:bg-indigo-700">Par storeId</Badge>
+                    </div>
+                    <div className="mt-4 rounded-xl border border-indigo-200 bg-white p-3 text-xs leading-5 text-indigo-950"><strong>Garantie d’isolation :</strong> le bouton remplace uniquement le domaine enregistré de la ligne choisie. Le statut, les produits, prix, stocks, commandes, paiements, médias et propriétaires restent inchangés.</div>
+                    {legacyInventoryQuery.isLoading ? <div className="mt-4 h-24 animate-pulse rounded-xl bg-white" /> : legacyDomainStores.length === 0 ? <div className="mt-4 rounded-xl border border-dashed border-indigo-200 bg-white/70 p-4 text-sm text-indigo-950">Aucune boutique historique active ou limitée n’est disponible dans l’inventaire.</div> : <div className="mt-4 space-y-2">{legacyDomainStores.map(store => <div key={store.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate font-semibold text-slate-950">{store.displayName}</p><Badge variant="outline" className={store.status === "active" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-orange-200 bg-orange-50 text-orange-800"}>{store.status === "active" ? "Active" : "Accès limité"}</Badge></div><p className="mt-1 truncate text-xs text-slate-500">storeId {store.id} · {store.primaryDomain}</p></div><Button type="button" variant="outline" className="min-h-10 shrink-0 border-indigo-200 bg-indigo-50 text-indigo-900 hover:bg-indigo-100" onClick={() => { setLegacyDomainTarget({ id: store.id, displayName: store.displayName, primaryDomain: store.primaryDomain, status: store.status as "active" | "limited" }); setLegacyDomainValue(""); setLegacyDomainConfirmationName(""); setLegacyDomainAcknowledged(false); }}><Globe className="mr-2 h-4 w-4" />Changer le domaine</Button></div>)}</div>}
+                    <Dialog open={legacyDomainTarget !== null} onOpenChange={open => { if (!open && !migrateLegacyStorePrimaryDomainMutation.isPending) setLegacyDomainTarget(null); }}>
+                      <DialogContent className="max-w-lg">
+                        <DialogHeader><DialogTitle className="flex items-center gap-2"><Globe className="h-5 w-5 text-indigo-700" />Changer le domaine sans activation</DialogTitle><DialogDescription>Le changement sera enregistré pour la boutique sélectionnée par son storeId. Aucun rattachement global ne sera effectué.</DialogDescription></DialogHeader>
+                        {legacyDomainTarget && <div className="space-y-4"><div className="rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm"><p className="font-semibold text-indigo-950">{legacyDomainTarget.displayName}</p><p className="mt-1 text-xs text-indigo-900">storeId {legacyDomainTarget.id} · domaine actuel : {legacyDomainTarget.primaryDomain} · statut conservé : {legacyDomainTarget.status}</p></div><div className="space-y-2"><Label htmlFor="legacy-domain-value">Nouveau domaine</Label><Input id="legacy-domain-value" value={legacyDomainValue} onChange={event => setLegacyDomainValue(event.target.value)} placeholder="exemple.mazigho.ch" autoCapitalize="none" autoCorrect="off" /></div><div className="space-y-2"><Label htmlFor="legacy-domain-confirmation">Recopiez exactement le nom de la boutique</Label><Input id="legacy-domain-confirmation" value={legacyDomainConfirmationName} onChange={event => setLegacyDomainConfirmationName(event.target.value)} placeholder={legacyDomainTarget.displayName} /></div><label className="flex cursor-pointer items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm leading-5 text-indigo-950"><input type="checkbox" checked={legacyDomainAcknowledged} onChange={event => setLegacyDomainAcknowledged(event.target.checked)} className="mt-1 h-4 w-4 rounded border-indigo-300 text-indigo-700 focus:ring-indigo-600" /><span>Je confirme que seule l’adresse enregistrée sera remplacée. Le statut reste inchangé et aucune activation, publication, commande, paiement ou modification commerciale ne sera déclenchée.</span></label></div>}
+                        <DialogFooter><Button type="button" variant="outline" onClick={() => setLegacyDomainTarget(null)} disabled={migrateLegacyStorePrimaryDomainMutation.isPending}>Annuler</Button><Button type="button" className="bg-indigo-700 hover:bg-indigo-800" disabled={!legacyDomainTarget || !legacyDomainValue.trim() || legacyDomainConfirmationName !== legacyDomainTarget?.displayName || !legacyDomainAcknowledged || migrateLegacyStorePrimaryDomainMutation.isPending} onClick={() => legacyDomainTarget && migrateLegacyStorePrimaryDomainMutation.mutate({ storeId: legacyDomainTarget.id, primaryDomain: legacyDomainValue, confirmationName: legacyDomainConfirmationName, acknowledged: true })}>{migrateLegacyStorePrimaryDomainMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Globe className="mr-2 h-4 w-4" />}Remplacer uniquement l’adresse</Button></DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
                 </CardContent>
               </Card>
             </section>

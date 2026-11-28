@@ -1,6 +1,6 @@
 import type { Express, Request } from "express";
 import { timingSafeEqual } from "node:crypto";
-import { getStudioStoreInventory, getStudioStoreOwnershipAudit } from "./db";
+import { getStudioStoreInventory, getStudioStoreOwnershipAudit, getStudioStorePrivateContentSignals } from "./db";
 
 function bearerToken(req: Request) {
   const value = req.header("authorization") ?? "";
@@ -22,13 +22,16 @@ export function registerInventorySyncRoute(targetApp: Express) {
     }
 
     try {
-      const [inventory, ownership] = await Promise.all([
+      const [inventory, ownership, privateContent] = await Promise.all([
         getStudioStoreInventory({ includeAllForInternalProjection: true, page: 1, pageSize: 100 }),
         getStudioStoreOwnershipAudit(),
+        getStudioStorePrivateContentSignals(),
       ]);
       const ownersByStore = new Map(ownership.stores.map(store => [store.id, store]));
+      const privateContentByStore = new Map(privateContent.map(store => [store.storeId, store]));
       const stores = inventory.stores.map(store => {
         const ownershipStore = ownersByStore.get(store.id);
+        const privateContentStore = privateContentByStore.get(store.id);
         return {
           id: store.id,
           displayName: store.displayName,
@@ -52,6 +55,12 @@ export function registerInventorySyncRoute(targetApp: Express) {
           recipeReasons: ownershipStore?.recipeReasons ?? [],
           recommendation: ownershipStore?.recommendation ?? "conserver",
           familyHint: ownershipStore?.family ?? store.displayName,
+          privateContent: {
+            hasPrivatePages: privateContentStore?.hasPrivatePages ?? false,
+            hasPrivateCollections: privateContentStore?.hasPrivateCollections ?? false,
+            hasVisualBuilderProject: privateContentStore?.hasVisualBuilderProject ?? false,
+            visualPageCount: privateContentStore?.visualPageCount ?? 0,
+          },
         };
       });
       res.setHeader("Cache-Control", "private, no-store");

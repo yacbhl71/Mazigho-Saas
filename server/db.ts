@@ -4091,6 +4091,58 @@ export async function getStudioStoreOwnershipAudit() {
   return { generatedAt: new Date(), stores: storesAudit, duplicateGroups, summary: { total: storesAudit.length, assigned: storesAudit.filter(store => store.owners.length > 0).length, unassigned: storesAudit.filter(store => store.owners.length === 0).length, recipeCandidates: storesAudit.filter(store => store.recommendation === "candidate_archivage").length, duplicateGroups: duplicateGroups.length } };
 }
 
+/**
+ * Read-only inventory signals for private editorial assets. This intentionally
+ * returns presence/count metadata only; page HTML, media URLs and project JSON
+ * never leave the Studio database through the inventory projection.
+ */
+export async function getStudioStorePrivateContentSignals(storeIds?: number[]) {
+  const ids = storeIds?.filter(id => Number.isInteger(id) && id > 0) ?? [];
+  const requestedIds = new Set(ids);
+  const keys = ["owner_page_drafts", "owner_collection_drafts", "studio_visual_builder_project_v1"] as const;
+  const database = await getDb();
+  if (!database) {
+    const sourceStores = DEMO_STORES.filter(store => requestedIds.size === 0 || requestedIds.has(store.id));
+    return sourceStores.map(store => ({
+      storeId: store.id,
+      hasPrivatePages: Boolean(getDemoStoreSettingValue(store.id, "owner_page_drafts")),
+      hasPrivateCollections: Boolean(getDemoStoreSettingValue(store.id, "owner_collection_drafts")),
+      hasVisualBuilderProject: Boolean(getDemoStoreSettingValue(store.id, "studio_visual_builder_project_v1")),
+      visualPageCount: 0,
+    }));
+  }
+
+  const rows = await database
+    .select({ storeId: storeSettings.storeId, key: storeSettings.key, value: storeSettings.value })
+    .from(storeSettings)
+    .where(inArray(storeSettings.key, [...keys]));
+  const byStore = new Map<number, { pages: boolean; collections: boolean; project: boolean; visualPageCount: number }>();
+  for (const row of rows) {
+    if (requestedIds.size > 0 && !requestedIds.has(row.storeId)) continue;
+    const current = byStore.get(row.storeId) ?? { pages: false, collections: false, project: false, visualPageCount: 0 };
+    if (row.key === "owner_page_drafts") current.pages = Boolean(row.value);
+    if (row.key === "owner_collection_drafts") current.collections = Boolean(row.value);
+    if (row.key === "studio_visual_builder_project_v1") {
+      current.project = Boolean(row.value);
+      try {
+        const parsed = JSON.parse(row.value) as { project?: { pages?: unknown[] }; pages?: unknown[] };
+        const pages = Array.isArray(parsed.project?.pages) ? parsed.project.pages : Array.isArray(parsed.pages) ? parsed.pages : [];
+        current.visualPageCount = pages.length;
+      } catch {
+        current.visualPageCount = 0;
+      }
+    }
+    byStore.set(row.storeId, current);
+  }
+  return Array.from(byStore.entries()).map(([storeId, signals]) => ({
+    storeId,
+    hasPrivatePages: signals.pages,
+    hasPrivateCollections: signals.collections,
+    hasVisualBuilderProject: signals.project,
+    visualPageCount: signals.visualPageCount,
+  }));
+}
+
 export async function purgeSaasExternalChStores() {
   const database = await getDb();
   if (!database) throw new Error("DATABASE_UNAVAILABLE");
