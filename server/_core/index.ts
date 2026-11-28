@@ -40,9 +40,37 @@ export async function findAvailablePort(startPort: number = 3000): Promise<numbe
 const app = express();
 export { app };
 
+function configureFrontendCors(targetApp: Express) {
+  const configuredOrigins = (process.env.FRONTEND_ORIGINS ?? "")
+    .split(",")
+    .map(origin => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+  const developmentOrigins = process.env.NODE_ENV === "production"
+    ? []
+    : ["http://localhost:3000", "http://localhost:5173"];
+  const allowedOrigins = new Set([...configuredOrigins, ...developmentOrigins]);
+
+  targetApp.use((req, res, next) => {
+    const requestOrigin = req.headers.origin;
+    if (typeof requestOrigin === "string" && allowedOrigins.has(requestOrigin.replace(/\/$/, ""))) {
+      res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Mazigho-Session, X-Mazigho-Setup-Store-Id");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      res.setHeader("Vary", "Origin");
+    }
+    if (req.method === "OPTIONS") {
+      res.sendStatus(204);
+      return;
+    }
+    next();
+  });
+}
+
 export function configureApi(targetApp: Express = app) {
   initServerMonitoring();
   targetApp.disable("x-powered-by");
+  configureFrontendCors(targetApp);
   targetApp.use(securityHeaders);
   targetApp.get("/health", (_req, res) => {
     res.status(200).json({ ok: true, service: "mazigho-backend" });

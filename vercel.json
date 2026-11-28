@@ -2,12 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "framework": null,
-  "buildCommand": "node scripts/apply-schema-migrations.mjs && npm run build",
+  "buildCommand": "pnpm run build:frontend",
   "installCommand": "pnpm install --frozen-lockfile",
   "outputDirectory": "dist",
   "routes": [
     { "handle": "filesystem" },
-    { "src": "/api/(.*)", "dest": "/api" },
     { "src": "/(.*)", "dest": "/index.html" }
   ]
 }
