@@ -60,9 +60,16 @@ export async function createContext(
   // the explicitly allowlisted Studio origin in that case; never accept an
   // arbitrary Origin as a store scope.
   const requestOrigin = typeof opts.req.headers.origin === "string" ? opts.req.headers.origin : null;
-  const scopeHost = requestOrigin && isStudioHost(requestOrigin)
-    ? requestOrigin
-    : opts.req.headers.host;
+  // Netlify reverse-proxies the frontend API to Railway. In that path the
+  // original customer hostname is carried by x-forwarded-host, while direct
+  // Railway requests still expose the normal Host header.
+  const requestHost = opts.req.headers["x-forwarded-host"] || opts.req.headers.host;
+  const forwardedHost = Array.isArray(requestHost) ? requestHost[0] : requestHost;
+  const scopeHost = forwardedHost !== opts.req.headers.host
+    ? forwardedHost
+    : requestOrigin && isStudioHost(requestOrigin)
+      ? requestOrigin
+      : opts.req.headers.host;
   const hostStore = await resolveStoreForHost(scopeHost);
   const requestedSetupStoreId = !supportStore && hostStore?.isPlatformStore
     ? parseSetupStoreId(opts.req.headers[setupStoreAccessHeader])
