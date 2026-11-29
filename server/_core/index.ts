@@ -45,10 +45,17 @@ function configureFrontendCors(targetApp: Express) {
     .split(",")
     .map(origin => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
+  // These are the first-party frontend origins. Keep this explicit so the
+  // independently hosted Studio frontend continues to reach Railway even if
+  // an environment variable is temporarily stale during a domain cutover.
+  const firstPartyOrigins = [
+    "https://studio.mazigho.ch",
+    "https://studio.mazigho.com",
+  ];
   const developmentOrigins = process.env.NODE_ENV === "production"
     ? []
     : ["http://localhost:3000", "http://localhost:5173"];
-  const allowedOrigins = new Set([...configuredOrigins, ...developmentOrigins]);
+  const allowedOrigins = new Set([...configuredOrigins, ...firstPartyOrigins, ...developmentOrigins]);
 
   targetApp.use((req, res, next) => {
     const requestOrigin = req.headers.origin;
