@@ -7597,6 +7597,7 @@ export async function ensureSuperAdminSeed() {
       type SeedAccount = Pick<InsertUser, "openId" | "name"> & { email: string; role: NonNullable<InsertUser["role"]> };
       const adminAccounts: readonly SeedAccount[] = [
         { openId: "operator-yacbhl71", email: "yacbhl71@gmail.com", name: "Yacine (Super Admin)", role: "admin" },
+        { openId: "operator-yacbhll", email: "yacbhll@gmail.com", name: "Yacine (Studio .ch)", role: "admin" },
         { openId: "local_demo_admin", email: "admin@mazigho.ch", name: "Direction MAZIGHO Studio", role: "admin" },
         { openId: "user-bhllvoyage", email: "bhllvoyage@gmail.com", name: "BHLL Voyage", role: "user" },
       ];
