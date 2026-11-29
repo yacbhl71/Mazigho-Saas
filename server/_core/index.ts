@@ -62,7 +62,7 @@ function configureFrontendCors(targetApp: Express) {
     if (typeof requestOrigin === "string" && allowedOrigins.has(requestOrigin.replace(/\/$/, ""))) {
       res.setHeader("Access-Control-Allow-Origin", requestOrigin);
       res.setHeader("Access-Control-Allow-Credentials", "true");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Mazigho-Session, X-Mazigho-Setup-Store-Id");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Mazigho-Session, X-Mazigho-Setup-Store-Id, X-Mazigho-Store-Host");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
       res.setHeader("Vary", "Origin");
     }
