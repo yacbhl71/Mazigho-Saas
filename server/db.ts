@@ -7400,6 +7400,7 @@ function buildMysqlPoolOptions(rawUrl: string): mysql.PoolOptions {
     idleTimeout: 60000,
     queueLimit: 0,
     enableKeepAlive: true,
+    connectTimeout: 15000,
   };
 
   const match = trimmed.match(/^mysql:\/\/([^:]+):(.+)@([^/]*)\/([^?]+)(?:\?(.*))?$/);
