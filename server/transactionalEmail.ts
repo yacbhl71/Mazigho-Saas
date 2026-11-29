@@ -230,44 +230,49 @@ export async function sendTransactionalEmail(input: TransactionalEmailInput): Pr
     return { delivered: false, reason: "EMAIL_NOT_CONFIGURED" };
   }
 
-  let response: Response;
-  try {
-    response = await fetch("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "api-key": apiKey,
-      },
-      signal: AbortSignal.timeout(BREVO_REQUEST_TIMEOUT_MS),
-      body: JSON.stringify({
-        sender,
-        to: [{ email: input.to }],
-        subject: input.subject,
-        htmlContent: input.html,
-        textContent: input.text,
-        // Tags keep transactional categories distinguishable in Brevo. They do
-        // not create a campaign, mailing list, marketing automation or profile.
-        tags: input.tags?.length ? input.tags : ["mazigho-account-security"],
-      }),
-    });
-  } catch (error) {
-    console.error("[Email] Brevo transactional request did not complete", {
-      reason: error instanceof Error && error.name === "TimeoutError" ? "TIMEOUT" : "REQUEST_FAILED",
-    });
-    throw new Error("EMAIL_DELIVERY_FAILED");
-  }
+  const senders = [sender];
+  const verifiedFallback = { email: "securite@mazigho.ch", name: defaultSenderName };
+  if (sender.email.toLowerCase() !== verifiedFallback.email) senders.push(verifiedFallback);
 
-  const payload = (await response.json().catch(() => null)) as { messageId?: string; code?: string; message?: string } | null;
-  if (!response.ok || !payload?.messageId) {
+  for (const currentSender of senders) {
+    let response: Response;
+    try {
+      response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "api-key": apiKey,
+        },
+        signal: AbortSignal.timeout(BREVO_REQUEST_TIMEOUT_MS),
+        body: JSON.stringify({
+          sender: currentSender,
+          to: [{ email: input.to }],
+          subject: input.subject,
+          htmlContent: input.html,
+          textContent: input.text,
+          // Tags keep transactional categories distinguishable in Brevo. They do
+          // not create a campaign, mailing list, marketing automation or profile.
+          tags: input.tags?.length ? input.tags : ["mazigho-account-security"],
+        }),
+      });
+    } catch (error) {
+      console.error("[Email] Brevo transactional request did not complete", {
+        reason: error instanceof Error && error.name === "TimeoutError" ? "TIMEOUT" : "REQUEST_FAILED",
+      });
+      throw new Error("EMAIL_DELIVERY_FAILED");
+    }
+
+    const payload = (await response.json().catch(() => null)) as { messageId?: string; code?: string; message?: string } | null;
+    if (response.ok && payload?.messageId) return { delivered: true, id: payload.messageId };
+
     console.error("[Email] Brevo transactional delivery failed", {
       status: response.status,
       code: payload?.code ?? "UNKNOWN_PROVIDER_ERROR",
     });
-    throw new Error("EMAIL_DELIVERY_FAILED");
   }
 
-  return { delivered: true, id: payload.messageId };
+  throw new Error("EMAIL_DELIVERY_FAILED");
 }
 
 export async function sendAccountInvitationEmail(input: {
