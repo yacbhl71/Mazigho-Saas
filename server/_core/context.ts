@@ -3,6 +3,7 @@ import type { User } from "../../drizzle/schema";
 import { sdk } from "./sdk";
 import { getSetupStoreForOwnerPanel, getStudioSupportImpersonationTarget, getUserByOpenId, resolveStoreForHost, type StoreScope } from "../db";
 import { parseSetupStoreId, setupStoreAccessHeader } from "../../shared/setupStoreOwnerAccess";
+import { isStudioHost } from "../services/storeScope";
 
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
@@ -54,7 +55,15 @@ export async function createContext(
     }
   }
 
-  const hostStore = await resolveStoreForHost(opts.req.headers.host);
+  // The API is hosted on Railway, so req.headers.host is the Railway service
+  // hostname for cross-origin Studio requests. Resolve the platform scope from
+  // the explicitly allowlisted Studio origin in that case; never accept an
+  // arbitrary Origin as a store scope.
+  const requestOrigin = typeof opts.req.headers.origin === "string" ? opts.req.headers.origin : null;
+  const scopeHost = requestOrigin && isStudioHost(requestOrigin)
+    ? requestOrigin
+    : opts.req.headers.host;
+  const hostStore = await resolveStoreForHost(scopeHost);
   const requestedSetupStoreId = !supportStore && hostStore?.isPlatformStore
     ? parseSetupStoreId(opts.req.headers[setupStoreAccessHeader])
     : null;
