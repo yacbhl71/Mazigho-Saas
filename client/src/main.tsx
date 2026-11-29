@@ -44,10 +44,15 @@ if (typeof window !== "undefined") {
 const queryClient = new QueryClient();
 
 // The frontend can be hosted independently from the API (for example on
-// Vercel while the Express/tRPC backend stays on Railway). Only a public API
-// origin is accepted here; no server secret may be exposed through VITE_*.
+// Vercel while the Express/tRPC backend stays on Railway). Public storefronts
+// must use their same-origin proxy so the host header survives the CDN hop;
+// Studio may continue using the configured public API origin.
 const configuredApiOrigin = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
-const trpcUrl = configuredApiOrigin
+const isPublicStorefront = typeof window !== "undefined"
+  && !["studio.mazigho.com", "studio.mazigho.ch"].includes(window.location.hostname);
+const trpcUrl = isPublicStorefront
+  ? "/api/trpc"
+  : configuredApiOrigin
   ? `${configuredApiOrigin.replace(/\/$/, "")}/api/trpc`
   : "/api/trpc";
 
