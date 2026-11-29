@@ -73,7 +73,7 @@ function getMailConfiguration() {
   // MAZIGHO_EMAIL_FROM remains accepted to make the provider switch safe for an
   // existing deployment. Prefer the explicit Brevo variables for new installs.
   const sender = parseSender(
-    process.env.BREVO_SENDER_EMAIL || process.env.MAZIGHO_EMAIL_FROM || "contact@mazigho.ch",
+    process.env.BREVO_SENDER_EMAIL || process.env.MAZIGHO_EMAIL_FROM || "securite@mazigho.ch",
     process.env.BREVO_SENDER_NAME || defaultSenderName
   );
   const publicUrl = (process.env.MAZIGHO_PUBLIC_URL?.trim() || defaultPublicUrl).replace(/\/$/, "");
