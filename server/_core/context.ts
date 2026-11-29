@@ -54,7 +54,11 @@ export async function createContext(
     }
   }
 
-  const hostStore = await resolveStoreForHost(opts.req.headers.host);
+  // Netlify reverse-proxies the frontend API to Railway. In that path the
+  // original customer hostname is carried by x-forwarded-host, while direct
+  // Railway requests still expose the normal Host header.
+  const requestHost = opts.req.headers["x-forwarded-host"] || opts.req.headers.host;
+  const hostStore = await resolveStoreForHost(Array.isArray(requestHost) ? requestHost[0] : requestHost);
   const requestedSetupStoreId = !supportStore && hostStore?.isPlatformStore
     ? parseSetupStoreId(opts.req.headers[setupStoreAccessHeader])
     : null;
