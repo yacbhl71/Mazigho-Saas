@@ -87,6 +87,7 @@ const trpcClient = trpc.createClient({
       fetch(input, init) {
         const headers = new Headers(init?.headers);
         if (typeof window !== "undefined") {
+          headers.set("x-mazigho-store-host", window.location.host);
           const sessionToken = window.localStorage.getItem("mazigho_session_token");
           if (sessionToken) {
             headers.set("x-mazigho-session", sessionToken);

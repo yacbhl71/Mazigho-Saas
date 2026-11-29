@@ -65,11 +65,14 @@ export async function createContext(
   // Railway requests still expose the normal Host header.
   const requestHost = opts.req.headers["x-forwarded-host"] || opts.req.headers.host;
   const forwardedHost = Array.isArray(requestHost) ? requestHost[0] : requestHost;
-  const scopeHost = forwardedHost !== opts.req.headers.host
-    ? forwardedHost
-    : requestOrigin && isStudioHost(requestOrigin)
-      ? requestOrigin
-      : opts.req.headers.host;
+  const explicitStoreHost = opts.req.headers["x-mazigho-store-host"];
+  const requestedStoreHost = Array.isArray(explicitStoreHost) ? explicitStoreHost[0] : explicitStoreHost;
+  const scopeHost = requestedStoreHost
+    || (forwardedHost !== opts.req.headers.host
+      ? forwardedHost
+      : requestOrigin && isStudioHost(requestOrigin)
+        ? requestOrigin
+        : opts.req.headers.host);
   const hostStore = await resolveStoreForHost(scopeHost);
   const requestedSetupStoreId = !supportStore && hostStore?.isPlatformStore
     ? parseSetupStoreId(opts.req.headers[setupStoreAccessHeader])
