@@ -278,21 +278,23 @@ export const authRouter = router({
 
       const request = await requestPasswordResetToken(email);
       const emailAvailable = isTransactionalEmailConfigured();
+      let emailSent = false;
 
       if (request && emailAvailable) {
         try {
-          await sendPasswordResetEmail({
+          const delivery = await sendPasswordResetEmail({
             email: request.email,
             name: request.name,
             token: request.reset.token,
             tokenId: request.reset.id,
           });
+          emailSent = delivery.delivered;
         } catch (error) {
           console.error("[Auth] Password-reset e-mail could not be delivered", String(error));
         }
       }
 
-      return { accepted: true, emailAvailable };
+      return { accepted: true, emailAvailable: emailSent };
     }),
 
   completePasswordReset: publicProcedure
