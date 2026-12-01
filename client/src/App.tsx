@@ -450,7 +450,10 @@ function Router() {
   const storefrontMaintenanceQuery = trpc.storefront.getMaintenanceMode.useQuery(undefined, { refetchInterval: 60000, refetchOnWindowFocus: false });
   const path = location.split("?")[0];
   const currentHostname = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
-  const isStudioHost = currentHostname === "studio.mazigho.com" || currentHostname === "studio.mazigho.ch";
+  const isStudioHost =
+    currentHostname === "studio.mazigho.com" ||
+    currentHostname === "studio.mazigho.ch" ||
+    currentHostname === "mazigho-studio-preview.pages.dev";
   const isSaasLandingHost = currentHostname === "pro.mazigho.com" || currentHostname === "pro.mazigho.ch";
   const isPrimaryMazighoHost = currentHostname === "mazigho.ch" || currentHostname === "www.mazigho.ch";
   const isIndependentSitesHost = currentHostname.includes("mazigho-independent-sites");

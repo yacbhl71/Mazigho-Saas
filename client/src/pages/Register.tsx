@@ -60,7 +60,7 @@ export default function Register() {
     }
     if (userRole === "admin") {
       const hostname = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
-      if (hostname.includes("studio") || hostname === "studio.mazigho.com" || hostname === "studio.mazigho.ch") {
+      if (hostname.includes("studio") || hostname === "studio.mazigho.com" || hostname === "studio.mazigho.ch" || hostname === "mazigho-studio-preview.pages.dev") {
         return "/admin/studio";
       }
       return "/admin";

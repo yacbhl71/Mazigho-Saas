@@ -81,7 +81,8 @@ export default function Login() {
       ? (typeof window !== "undefined" &&
          (window.location.hostname.toLowerCase().includes("studio") ||
           window.location.hostname.toLowerCase() === "studio.mazigho.ch" ||
-          window.location.hostname.toLowerCase() === "studio.mazigho.com")
+          window.location.hostname.toLowerCase() === "studio.mazigho.com" ||
+          window.location.hostname.toLowerCase() === "mazigho-studio-preview.pages.dev")
            ? "/admin/studio"
            : "/admin")
       : hasBoutiqueAccessIntent
