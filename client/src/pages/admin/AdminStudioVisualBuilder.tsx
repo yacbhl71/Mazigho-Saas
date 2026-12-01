@@ -39,6 +39,37 @@ type ReusableBuilderComponent = { id: string; name: string; html: string };
 type BuilderReviewComment = { id: string; pageId: string; text: string; createdAt: string; resolved: boolean };
 type LibraryImage = { id: string; family: string; label: string; alt: string; url: string; sourceUrl: string };
 
+const CUSTOM_CODE_ATTR = "data-mazigho-custom-code";
+const CUSTOM_CODE_SOURCE_ATTR = "data-mazigho-custom-code-source";
+const CUSTOM_CODE_MODE_ATTR = "data-mazigho-custom-code-mode";
+const CUSTOM_CODE_SCRIPTS_ATTR = "data-mazigho-custom-code-scripts";
+
+type CustomCodeMode = "fragment" | "document";
+
+function detectCustomCodeMode(source: string): CustomCodeMode {
+  return /<!doctype\s+html|<html(?:\s|>)/i.test(source) ? "document" : "fragment";
+}
+
+function sanitizeCustomCode(source: string, allowScripts: boolean): string {
+  let safe = source
+    .replace(/<\s*(iframe|object|embed|base|meta[^>]*http-equiv\s*=)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, "")
+    .replace(/<\s*(iframe|object|embed|base|meta[^>]*http-equiv\s*=)[^>]*\/?>/gi, "");
+  if (!allowScripts) safe = safe.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
+  safe = safe.replace(/\s+on[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)/gi, "");
+  safe = safe.replace(/(href|src|action)\s*=\s*(\"|')\s*javascript:[\s\S]*?\2/gi, "$1=$2#$2");
+  return safe;
+}
+
+function buildCustomCodeSrcdoc(source: string, allowScripts: boolean, mode: CustomCodeMode): string {
+  const safe = sanitizeCustomCode(source, allowScripts);
+  if (mode === "document") return safe;
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;min-width:0;max-width:100%;}*,*:before,*:after{box-sizing:border-box;}img,video,svg{max-width:100%;height:auto;}body{overflow-x:hidden;}</style></head><body>' + safe + '</body></html>';
+}
+
+function isCustomCodeComponent(component: any): boolean {
+  return component?.getAttributes?.()?.[CUSTOM_CODE_ATTR] === "true";
+}
+
 const defaultBuilderPage: BuilderPage = { id: "home", title: "Accueil", slug: "/", project: {} };
 
 const modes: Array<{ id: BuilderMode; title: string; eyebrow: string; description: string; icon: typeof Plus; tone: string; steps: string[] }> = [
@@ -77,6 +108,7 @@ const editorBlocks = [
   { id: "mazigho-seo-editorial", label: "Texte éditorial SEO", category: "MAZIGHO · Contenu", content: `<section style="padding:48px 28px;max-width:900px;margin:0 auto"><p style="margin:0;color:#a45f46;text-transform:uppercase;letter-spacing:.14em;font-size:12px">L’univers de votre boutique</p><h2 style="font-size:30px;margin:10px 0 18px">Des choix pensés pour votre quotidien</h2><p style="margin:0;color:#5b6470;line-height:1.8">Présentez ici votre expertise, vos matières, votre savoir-faire et les bénéfices de votre sélection. Ce texte peut être adapté avec les mots-clés réellement recherchés par vos clients afin d’améliorer la compréhension de votre offre et le référencement naturel de la page.</p></section>` },
   { id: "mazigho-contact-cta", label: "Appel au contact", category: "MAZIGHO · Conversion", content: `<section style="padding:44px 28px;background:#ead9c9;text-align:center"><h2 style="font-size:30px;margin:0 0 10px;color:#172033">Une question avant de choisir ?</h2><p style="max-width:560px;margin:0 auto 20px;color:#4b5563;line-height:1.6">Notre équipe vous accompagne avec une réponse claire et personnalisée.</p><a href="/contact" style="display:inline-block;padding:13px 22px;background:#172033;color:#fff;border-radius:8px;text-decoration:none;font-weight:700">Nous contacter</a></section>` },
   { id: "mazigho-review-highlight", label: "Avis mis en avant", category: "MAZIGHO · Conversion", content: `<section style="padding:46px 28px;text-align:center"><div style="display:inline-flex;gap:4px;color:#a45f46;font-size:20px" aria-label="Cinq étoiles">★★★★★</div><blockquote style="max-width:680px;margin:14px auto 0;font-size:22px;line-height:1.55;color:#172033">“Une sélection cohérente, un accompagnement attentif et une commande qui correspond exactement à nos attentes.”</blockquote><p style="margin:14px 0 0;color:#6b6259;font-size:13px">— Client vérifié</p></section>` },
+  { id: "mazigho-custom-code", label: "Code personnalisé HTML", category: "MAZIGHO · Code", content: `<section data-mazigho-custom-code="true" data-mazigho-custom-code-source="" data-mazigho-custom-code-mode="fragment" data-mazigho-custom-code-scripts="false" style="padding:28px 24px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:12px"><div data-mazigho-custom-code-slot="true" style="max-width:100%;overflow-wrap:anywhere"><p style="margin:0 0 8px;color:#334155;font-size:14px;font-weight:700">Zone de code personnalisé</p><p style="margin:0;color:#64748b;font-size:13px;line-height:1.6">Sélectionnez cette zone, puis utilisez le bouton Code &lt;/&gt; pour modifier le HTML/CSS de la page. Les scripts sont désactivés par défaut et, si autorisés, restent confinés à une iframe sandboxée ; les accès sensibles et données métier restent interdits.</p></div></section>` },
 
   { id: "mazigho-family-roles", label: "Module — Membres et rôles familiaux", category: "Modules · ATH VAHLOUL", content: `<section data-mazigho-family-module="members" style="padding:48px 28px;background:#f7f4ef;color:#172033"><div style="max-width:1040px;margin:0 auto"><p style="color:#9b563e;text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:800">Espace familial</p><h2 style="font-size:32px;margin:10px 0">Membres et responsabilités</h2><p style="color:#5b6470;line-height:1.7">Ajoutez les membres, attribuez un rôle et gardez les droits familiaux séparés des droits techniques MAZIGHO.</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px"><article style="padding:18px;background:#fff;border:1px solid #e5ddd2;border-radius:14px"><strong>Présidence</strong><p style="color:#5b6470">Décisions et coordination.</p></article><article style="padding:18px;background:#fff;border:1px solid #e5ddd2;border-radius:14px"><strong>Secrétariat</strong><p style="color:#5b6470">Réunions et documents.</p></article><article style="padding:18px;background:#fff;border:1px solid #e5ddd2;border-radius:14px"><strong>Gestion du matériel</strong><p style="color:#5b6470">Inventaire, prêts et retours.</p></article></div></div></section>` },
   { id: "mazigho-family-announcement", label: "Module — Annonce familiale avec consentement", category: "Modules · ATH VAHLOUL", content: `<section data-mazigho-family-module="announcement" style="padding:48px 28px;background:#fff;color:#172033"><div style="max-width:820px;margin:0 auto"><p style="color:#9b563e;text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:800">Annonce protégée</p><h2 style="font-size:32px;margin:10px 0">Partager une nouvelle familiale</h2><p style="color:#5b6470;line-height:1.7">Naissance, mariage, hommage ou événement : choisissez qui peut voir l’annonce et demandez le consentement avant publication.</p><div style="display:grid;gap:14px"><label style="display:grid;gap:7px;font-weight:700">Type d’annonce<select aria-label="Type d’annonce" style="min-height:42px;padding:0 12px;border:1px solid #d8d0c7;border-radius:8px"><option>Naissance</option><option>Mariage</option><option>Hommage</option><option>Autre événement</option></select></label><label style="display:grid;gap:7px;font-weight:700">Titre<input type="text" placeholder="Titre de l’annonce" style="min-height:42px;padding:0 12px;border:1px solid #d8d0c7;border-radius:8px" /></label><label style="display:flex;gap:10px;padding:12px;background:#f7f4ef;border-radius:8px"><input type="checkbox" aria-label="Consentement confirmé" /> Consentement des personnes concernées confirmé.</label><button type="button" style="justify-self:start;padding:12px 18px;border:0;border-radius:8px;background:#172033;color:#fff;font-weight:800">Enregistrer en brouillon</button></div></div></section>` },
@@ -338,6 +370,9 @@ export default function AdminStudioVisualBuilder() {
   const [selectedComponent, setSelectedComponent] = useState<any>(null);
   const [selectedTagName, setSelectedTagName] = useState("");
   const [selectedText, setSelectedText] = useState("");
+  const [customCode, setCustomCode] = useState("");
+  const [customCodeMode, setCustomCodeMode] = useState<CustomCodeMode>("fragment");
+  const [customCodeAllowScripts, setCustomCodeAllowScripts] = useState(false);
   const [selectedStyles, setSelectedStyles] = useState({ color: "", backgroundColor: "", fontSize: "", padding: "", borderRadius: "", textAlign: "", lineHeight: "", letterSpacing: "", fontFamily: "", fontWeight: "", width: "", maxWidth: "", height: "", objectFit: "", position: "", top: "", right: "", bottom: "", left: "", zIndex: "", transform: "" });
   const [videoSettings, setVideoSettings] = useState({ controls: false, autoplay: false, loop: false, muted: false, poster: "" });
   const [selectedLocked, setSelectedLocked] = useState(false);
@@ -1220,6 +1255,17 @@ export default function AdminStudioVisualBuilder() {
     setSelectedComponent(component);
     setSelectedTagName(tagName);
     setSelectedText(readSelectedText(component));
+    const customAttributes = component?.getAttributes?.() || {};
+    if (isCustomCodeComponent(component)) {
+      const source = String(customAttributes[CUSTOM_CODE_SOURCE_ATTR] || "");
+      setCustomCode(source);
+      setCustomCodeMode(customAttributes[CUSTOM_CODE_MODE_ATTR] === "document" ? "document" : detectCustomCodeMode(source));
+      setCustomCodeAllowScripts(customAttributes[CUSTOM_CODE_SCRIPTS_ATTR] === "true");
+    } else {
+      setCustomCode("");
+      setCustomCodeMode("fragment");
+      setCustomCodeAllowScripts(false);
+    }
     setSelectedLocked(component?.get?.("removable") === false);
     setSelectedAnimation(String(styles.animationName || "none"));
     const attributes = component?.getAttributes?.() || {};
@@ -1294,6 +1340,32 @@ export default function AdminStudioVisualBuilder() {
     selectedComponent.addStyle?.({ position: "absolute", top: "20px", right: "20px", left: undefined, bottom: undefined, width: "42%", maxWidth: "100%", height: "auto", zIndex: "3", transform: "rotate(0deg) scaleX(1) scaleY(1)" });
     handleSelectedComponent(selectedComponent);
     setHasUnsavedChanges(true);
+  };
+
+  const applyCustomCode = () => {
+    if (!selectedComponent || !isCustomCodeComponent(selectedComponent)) return;
+    const mode = customCodeMode;
+    const srcdoc = buildCustomCodeSrcdoc(customCode, customCodeAllowScripts, mode);
+    selectedComponent.components?.({
+      type: "default",
+      tagName: "iframe",
+      attributes: {
+        title: "Aperçu du code personnalisé",
+        srcdoc,
+        sandbox: customCodeAllowScripts ? "allow-scripts" : "",
+        loading: "lazy",
+        style: "width:100%;min-height:220px;border:0;display:block;background:#fff;",
+      },
+    });
+    selectedComponent.addAttributes?.({
+      [CUSTOM_CODE_ATTR]: "true",
+      [CUSTOM_CODE_SOURCE_ATTR]: customCode,
+      [CUSTOM_CODE_MODE_ATTR]: mode,
+      [CUSTOM_CODE_SCRIPTS_ATTR]: String(customCodeAllowScripts),
+    });
+    selectedComponent.addStyle?.({ width: "100%", maxWidth: "100%", overflow: "hidden" });
+    setHasUnsavedChanges(true);
+    setLayerRevision(previous => previous + 1);
   };
 
   const updateSelectedText = (value: string) => {
@@ -1583,6 +1655,7 @@ export default function AdminStudioVisualBuilder() {
           {activePanel === "properties" && (selectedComponent ? <div className="mt-4 space-y-4">
             <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2"><p className="text-xs text-emerald-950">Élément sélectionné : <span className="font-bold text-emerald-950">{selectedTagName}</span></p><span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${getLayerToneMeta(selectedTagName).badgeClass}`}>{getLayerToneMeta(selectedTagName).family}</span></div>{contentEditMode && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-900">Mode contenu actif : le texte, les liens et les textes alternatifs sont modifiables. Les styles, calques et actions structurelles sont protégés.</p>}
             {findRepeatableAncestor(selectedComponent) && <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 p-3"><p className="text-xs font-bold text-cyan-950">Bloc répétitif · {findRepeatableAncestor(selectedComponent)?.getAttributes?.()?.["data-mazigho-repeatable-item"] === "faq" ? "FAQ" : findRepeatableAncestor(selectedComponent)?.getAttributes?.()?.["data-mazigho-repeatable-item"] === "categories" ? "Catégories" : findRepeatableAncestor(selectedComponent)?.getAttributes?.()?.["data-mazigho-repeatable-item"] === "visual-cards" ? "Cartes visuelles" : "Étapes"}</p><p className="mt-1 text-[11px] text-cyan-900">Ajoutez, dupliquez ou supprimez cet élément sans modifier le code.</p><div className="mt-2 grid grid-cols-3 gap-1.5"><button type="button" onClick={addRepeatableItem} className="rounded border border-cyan-300 bg-white px-2 py-1.5 text-[10px] font-bold text-cyan-900 hover:bg-cyan-100">Ajouter</button><button type="button" onClick={duplicateRepeatableItem} className="rounded border border-cyan-300 bg-white px-2 py-1.5 text-[10px] font-bold text-cyan-900 hover:bg-cyan-100">Dupliquer</button><button type="button" onClick={removeRepeatableItem} className="rounded border border-red-200 bg-white px-2 py-1.5 text-[10px] font-bold text-red-700 hover:bg-red-50">Supprimer</button></div></div>}<div className="flex flex-wrap gap-2"><button type="button" onClick={duplicateSelected} disabled={selectedLocked || contentEditMode} className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-2 text-xs font-semibold text-violet-900 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40"><Copy className="h-3.5 w-3.5" />Dupliquer</button><button type="button" onClick={removeSelected} disabled={selectedLocked || contentEditMode} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" />Supprimer</button><button type="button" onClick={toggleSelectedLock} disabled={contentEditMode} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100">{selectedLocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}{selectedLocked ? "Déverrouiller" : "Verrouiller"}</button></div>
+            {isCustomCodeComponent(selectedComponent) && <div className="space-y-3 rounded-xl border border-fuchsia-300 bg-fuchsia-50/70 p-3" data-testid="custom-code-editor"><div><p className="text-xs font-bold text-fuchsia-950">Code personnalisé HTML</p><p className="mt-1 text-[11px] leading-5 text-fuchsia-900">Fragment ou document complet détecté automatiquement. L’aperçu est isolé dans une iframe et ne modifie pas le DOM de MAZIGHO.</p></div><label className="block space-y-1"><span className="text-[11px] font-semibold text-fuchsia-950">Code HTML / CSS / JavaScript</span><textarea value={customCode} onChange={event => { setCustomCode(event.target.value); setCustomCodeMode(detectCustomCodeMode(event.target.value)); }} rows={14} spellCheck={false} className="w-full rounded-lg border border-fuchsia-200 bg-white p-2 font-mono text-[11px] leading-5 outline-none focus:ring-2 focus:ring-fuchsia-500" placeholder="<section>...</section>" /></label><div className="grid grid-cols-2 gap-2"><label className="space-y-1"><span className="text-[11px] font-semibold text-fuchsia-950">Format reconnu</span><select value={customCodeMode} onChange={event => setCustomCodeMode(event.target.value as CustomCodeMode)} className="w-full rounded-lg border border-fuchsia-200 bg-white px-2 py-2 text-xs"><option value="fragment">Fragment HTML</option><option value="document">Document HTML complet</option></select></label><label className="flex items-end gap-2 rounded-lg border border-fuchsia-200 bg-white px-2 py-2 text-[11px] font-semibold text-fuchsia-950"><input type="checkbox" checked={customCodeAllowScripts} onChange={event => setCustomCodeAllowScripts(event.target.checked)} />Autoriser JavaScript dans l’iframe</label></div>{customCodeAllowScripts && <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[10px] leading-4 text-amber-950">Le script reste confiné à une iframe sandboxée sans accès same-origin, stockage, cookies ni navigation de la page MAZIGHO.</p>}<button type="button" onClick={applyCustomCode} className="w-full rounded-lg bg-fuchsia-700 px-3 py-2 text-xs font-bold text-white hover:bg-fuchsia-800">Actualiser l’aperçu isolé</button></div>}
             <label className="block space-y-1.5 rounded-xl border border-sky-200/80 bg-sky-50/40 p-2.5"><span className="flex items-center gap-1.5 text-xs font-bold text-sky-950"><Type className="h-3.5 w-3.5 text-sky-600" />Texte</span><textarea value={selectedText} onChange={event => updateSelectedText(event.target.value)} rows={4} className="w-full rounded-lg border border-sky-200 bg-white p-2 text-sm outline-none focus:ring-2 focus:ring-sky-500" /></label>
             <label className="block space-y-1.5 rounded-xl border border-rose-200/80 bg-rose-50/40 p-2.5"><span className="text-xs font-bold text-rose-950">Lien</span><input type="text" value={selectedHref} onChange={event => updateSelectedAttribute("href", event.target.value)} placeholder="/boutique ou https://…" className="w-full rounded-lg border border-rose-200 bg-white px-2 py-2 text-xs outline-none focus:ring-2 focus:ring-rose-500" /><span className="text-[11px] text-rose-800/80">Chemins internes, HTTPS, e-mail et téléphone uniquement.</span></label>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">Texte alternatif de l’image</span><input type="text" value={selectedAlt} onChange={event => updateSelectedAttribute("alt", event.target.value)} placeholder="Décrivez l’image" className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs outline-none focus:ring-2 focus:ring-fuchsia-500" /></label><label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">Animation sûre</span><select value={selectedAnimation} onChange={event => updateSelectedAnimation(event.target.value)} disabled={contentEditMode} className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs disabled:opacity-50">{animationPresets.map(preset => <option key={preset.id} value={preset.id}>{preset.label}</option>)}</select><span className="text-[11px] text-slate-500">CSS uniquement, désactivée automatiquement si le visiteur préfère réduire les mouvements.</span></label>
