@@ -78,6 +78,21 @@ function readCustomCodeText(component: any): string {
     ?.trim() || "";
 }
 
+function readCustomCodeMarkup(component: any): string {
+  return component?.components?.().models
+    ?.map((child: any) => String(child?.toHTML?.() || ""))
+    ?.join("")
+    ?.trim() || "";
+}
+
+function addParsedCanvasCss(markup: string, css: string): string {
+  if (!css.trim() || /<style\b/i.test(markup)) return markup;
+  const style = `<style>${css}</style>`;
+  if (/<head(?:\s|>)/i.test(markup)) return markup.replace(/(<head(?:\s[^>]*)?>)/i, `$1${style}`);
+  if (/<html(?:\s|>)/i.test(markup)) return markup.replace(/(<html(?:\s[^>]*)?>)/i, `$1<head>${style}</head>`);
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${style}</head><body>${markup}</body></html>`;
+}
+
 function isCustomCodePreview(component: any): boolean {
   return component?.components?.().models?.some((child: any) =>
     String(child?.get?.("tagName") || "").toLowerCase() === "iframe"
@@ -1273,7 +1288,12 @@ export default function AdminStudioVisualBuilder() {
     if (isCustomCodeComponent(component)) {
       const storedSource = String(customAttributes[CUSTOM_CODE_SOURCE_ATTR] || "");
       const textSource = readCustomCodeText(component);
-      const recoveredSource = storedSource || (/<!doctype\s+html|<html(?:\s|>)/i.test(textSource) ? textSource : "");
+      const rawMarkupSource = !storedSource && !textSource ? readCustomCodeMarkup(component) : "";
+      const markupSource = rawMarkupSource ? addParsedCanvasCss(rawMarkupSource, editorRef.current?.getCss?.() || "") : "";
+      const parsedMarkupLooksLikeCustomCode = /<!doctype\s+html|<html(?:\s|>)|<style\b|<title\b|<main\b|<header\b/i.test(markupSource) && markupSource.length > 500;
+      const recoveredSource = storedSource
+        || (/<!doctype\s+html|<html(?:\s|>)/i.test(textSource) ? textSource : "")
+        || (parsedMarkupLooksLikeCustomCode ? markupSource : "");
       const mode = customAttributes[CUSTOM_CODE_MODE_ATTR] === "document" ? "document" : detectCustomCodeMode(recoveredSource);
       const allowScripts = customAttributes[CUSTOM_CODE_SCRIPTS_ATTR] === "true";
       setCustomCode(recoveredSource);
