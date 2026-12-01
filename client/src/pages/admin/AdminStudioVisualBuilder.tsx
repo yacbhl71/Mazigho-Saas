@@ -49,6 +49,35 @@ type ReusableBuilderComponent = { id: string; name: string; html: string };
 type BuilderReviewComment = { id: string; pageId: string; text: string; createdAt: string; resolved: boolean };
 type LibraryImage = { id: string; family: string; label: string; alt: string; url: string; sourceUrl: string };
 
+const CUSTOM_CODE_ATTR = "data-mazigho-custom-code";
+const CUSTOM_CODE_SOURCE_ATTR = "data-mazigho-custom-code-source";
+const CUSTOM_CODE_MODE_ATTR = "data-mazigho-custom-code-mode";
+const CUSTOM_CODE_SCRIPTS_ATTR = "data-mazigho-custom-code-scripts";
+
+type CustomCodeMode = "fragment" | "document";
+
+function detectCustomCodeMode(source: string): CustomCodeMode {
+  return /<!doctype\s+html|<html(?:\s|>)/i.test(source) ? "document" : "fragment";
+}
+
+function sanitizeCustomCode(source: string, allowScripts: boolean): string {
+  let safe = source.replace(/<\s*(iframe|object|embed|base|meta[^>]*http-equiv\s*=)[^>]*>/gi, "");
+  if (!allowScripts) safe = safe.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
+  safe = safe.replace(/\s+on[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)/gi, "");
+  safe = safe.replace(/(href|src|action)\s*=\s*(\"|')\s*javascript:[\s\S]*?\2/gi, "$1=$2#$2");
+  return safe;
+}
+
+function buildCustomCodeSrcdoc(source: string, allowScripts: boolean): string {
+  const safe = sanitizeCustomCode(source, allowScripts);
+  if (detectCustomCodeMode(safe) === "document") return safe;
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;min-width:0;max-width:100%;}*,*:before,*:after{box-sizing:border-box;}img,video,svg{max-width:100%;height:auto;}body{overflow-x:hidden;}</style></head><body>' + safe + '</body></html>';
+}
+
+function isCustomCodeComponent(component: any): boolean {
+  return component?.getAttributes?.()?.[CUSTOM_CODE_ATTR] === "true";
+}
+
 const defaultBuilderPage: BuilderPage = { id: "home", title: "Accueil", slug: "/", project: {} };
 
 const modes: Array<{ id: BuilderMode; title: string; eyebrow: string; description: string; icon: typeof Plus; tone: string; steps: string[] }> = [
@@ -64,7 +93,7 @@ const toneClasses: Record<string, { card: string; icon: string; button: string }
 };
 
 const editorBlocks = [
-  { id: "mazigho-custom-code", label: "Code personnalisé HTML", category: "MAZIGHO · Code", content: `<section data-mazigho-custom-code="true" style="padding:28px 24px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:12px"><div data-mazigho-custom-code-slot="true" style="max-width:100%;overflow-wrap:anywhere"><p style="margin:0 0 8px;color:#334155;font-size:14px;font-weight:700">Zone de code personnalisé</p><p style="margin:0;color:#64748b;font-size:13px;line-height:1.6">Sélectionnez cette zone, puis utilisez le bouton Code </> pour modifier le HTML/CSS de la page. Les scripts, accès sensibles et données métier restent interdits.</p></div></section>` },
+  { id: "mazigho-custom-code", label: "Code personnalisé HTML", category: "MAZIGHO · Code", content: `<section data-mazigho-custom-code="true" data-mazigho-custom-code-source="" data-mazigho-custom-code-mode="fragment" data-mazigho-custom-code-scripts="false" style="padding:28px 24px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:12px"><div data-mazigho-custom-code-slot="true" style="max-width:100%;overflow-wrap:anywhere"><p style="margin:0 0 8px;color:#334155;font-size:14px;font-weight:700">Zone de code personnalisé</p><p style="margin:0;color:#64748b;font-size:13px;line-height:1.6">Sélectionnez cette zone, puis utilisez le bouton Code </> pour modifier le HTML/CSS de la page. Les scripts sont désactivés par défaut et, si autorisés, restent confinés à une iframe sandboxée ; les accès sensibles et données métier restent interdits.</p></div></section>` },
   { id: "mazigho-hero", label: "Hero MAZIGHO", category: "MAZIGHO", content: `<section data-mazigho-hero="true" style="padding:86px 32px;background:linear-gradient(135deg,#172033 0%,#263653 58%,#3d5269 100%);color:#fff"><div style="max-width:1120px;margin:0 auto;display:grid;grid-template-columns:1.15fr .85fr;gap:42px;align-items:center"><div><p style="margin:0;color:#f5b98f;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase">Votre univers · Votre signature</p><h1 style="font-size:clamp(38px,6vw,66px);line-height:1.05;margin:16px 0 18px;color:#fff">Une histoire à construire</h1><p style="max-width:590px;margin:0 0 26px;color:#e6ebf2;line-height:1.75;font-size:17px">Présentez votre marque, votre association ou votre projet avec une composition claire, élégante et responsive.</p><div style="display:flex;flex-wrap:wrap;gap:12px"><a href="/boutique" style="display:inline-block;padding:13px 21px;background:#fff;color:#172033;border-radius:8px;text-decoration:none;font-weight:800">Découvrir</a><a href="/a-propos" style="display:inline-block;padding:12px 20px;border:1px solid rgba(255,255,255,.65);color:#fff;border-radius:8px;text-decoration:none;font-weight:700">En savoir plus</a></div></div><div data-mazigho-hero-image-zone="true" style="position:relative;min-height:250px;padding:16px;border:1px solid rgba(255,255,255,.25);border-radius:22px;background:linear-gradient(145deg,rgba(245,185,143,.22),rgba(255,255,255,.06));box-shadow:0 24px 60px rgba(0,0,0,.18)"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='620' viewBox='0 0 900 620'%3E%3Crect width='900' height='620' fill='%233d5269'/%3E%3Ccircle cx='450' cy='250' r='130' fill='%23f5b98f' fill-opacity='.55'/%3E%3Cpath d='M0 500 Q230 340 450 500 T900 500 V620 H0Z' fill='%23172033' fill-opacity='.65'/%3E%3Ctext x='450' y='560' text-anchor='middle' font-family='Arial' font-size='28' fill='%23ffffff'%3EImage du Hero%3C/text%3E%3C/svg%3E" alt="Image du Hero à remplacer" data-mazigho-hero-image="true" style="display:block;width:100%;max-width:100%;height:250px;object-fit:cover;border-radius:16px" /><p style="margin:12px 0 0;color:#f0d3bd;font-size:12px;text-align:center">Sélectionnez cette image puis utilisez « Remplacer » ou la Médiathèque.</p></div></div></section>` },
   { id: "mazigho-header", label: "Navbar / menu", category: "MAZIGHO · Mise en page", content: `<header data-mazigho-header="true" style="padding:16px 28px;background:#fff;color:#172033;border-bottom:1px solid #e8e3dd"><div style="max-width:1180px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:22px"><a href="/" aria-label="Accueil" style="display:inline-flex;align-items:center;gap:10px;color:#172033;text-decoration:none;font-weight:800;font-size:20px;letter-spacing:.02em">Votre marque</a><nav aria-label="Navigation principale" data-mazigho-desktop-nav="true" style="display:flex;align-items:center;justify-content:center;gap:20px;flex:1"><a href="/" style="color:#172033;text-decoration:none;font-size:14px;font-weight:600">Accueil</a><a href="/a-propos" style="color:#172033;text-decoration:none;font-size:14px;font-weight:600">À propos</a><a href="/services" style="color:#172033;text-decoration:none;font-size:14px;font-weight:600">Nos actions</a><a href="/contact" style="color:#172033;text-decoration:none;font-size:14px;font-weight:600">Contact</a></nav><a href="/contact" data-mazigho-header-cta="true" style="display:inline-block;padding:10px 16px;background:#172033;color:#fff;border-radius:8px;text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap">Nous contacter</a><details data-mazigho-mobile-menu="true" style="display:none;position:relative"><summary aria-label="Ouvrir le menu" style="cursor:pointer;list-style:none;padding:9px 11px;border:1px solid #d8d0c7;border-radius:8px;font-size:0"><span style="font-size:18px">☰</span></summary><div style="position:absolute;right:0;top:46px;z-index:10;min-width:190px;padding:12px;background:#fff;border:1px solid #e8e3dd;border-radius:10px;box-shadow:0 12px 30px rgba(23,32,51,.14)"><a href="/" style="display:block;padding:10px 8px;color:#172033;text-decoration:none">Accueil</a><a href="/a-propos" style="display:block;padding:10px 8px;color:#172033;text-decoration:none">À propos</a><a href="/services" style="display:block;padding:10px 8px;color:#172033;text-decoration:none">Nos actions</a><a href="/contact" style="display:block;padding:10px 8px;color:#172033;text-decoration:none">Contact</a></div></details></div></header>` },
   { id: "mazigho-header-advanced", label: "Navbar avancée + sous-menus", category: "MAZIGHO · Mise en page", content: `<header data-mazigho-advanced-header="true" style="padding:16px 28px;background:#fff;color:#172033;border-bottom:1px solid #e8e3dd"><div style="max-width:1180px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap"><a href="/" aria-label="Accueil" style="color:#172033;text-decoration:none;font-weight:800;font-size:20px;letter-spacing:.02em">Votre association</a><nav aria-label="Navigation principale" style="display:flex;align-items:center;justify-content:center;gap:8px;flex:1;flex-wrap:wrap"><a href="/" style="padding:9px 12px;color:#172033;text-decoration:none;font-size:14px;font-weight:600">Accueil</a><a href="/actualites" style="padding:9px 12px;color:#172033;text-decoration:none;font-size:14px;font-weight:600">Actualités</a><details data-mazigho-submenu="true" style="position:relative"><summary style="cursor:pointer;list-style:none;padding:9px 12px;color:#172033;font-size:14px;font-weight:600">Nos activités⌄</summary><div style="position:absolute;left:0;top:42px;z-index:20;min-width:210px;padding:8px;background:#fff;border:1px solid #e8e3dd;border-radius:10px;box-shadow:0 12px 30px rgba(23,32,51,.14)"><a href="/activites/ateliers" style="display:block;padding:10px 12px;color:#172033;text-decoration:none;font-size:14px">Ateliers</a><a href="/activites/evenements" style="display:block;padding:10px 12px;color:#172033;text-decoration:none;font-size:14px">Événements</a><a href="/activites/partenaires" style="display:block;padding:10px 12px;color:#172033;text-decoration:none;font-size:14px">Partenaires</a></div></details><details data-mazigho-submenu="true" style="position:relative"><summary style="cursor:pointer;list-style:none;padding:9px 12px;color:#172033;font-size:14px;font-weight:600">Ressources⌄</summary><div style="position:absolute;left:0;top:42px;z-index:20;min-width:210px;padding:8px;background:#fff;border:1px solid #e8e3dd;border-radius:10px;box-shadow:0 12px 30px rgba(23,32,51,.14)"><a href="/ressources/documents" style="display:block;padding:10px 12px;color:#172033;text-decoration:none;font-size:14px">Documents</a><a href="/ressources/faq" style="display:block;padding:10px 12px;color:#172033;text-decoration:none;font-size:14px">FAQ</a></div></details><a href="/a-propos" style="padding:9px 12px;color:#172033;text-decoration:none;font-size:14px;font-weight:600">L’association</a><a href="/contact" style="padding:9px 12px;color:#172033;text-decoration:none;font-size:14px;font-weight:600">Contact</a></nav><a href="/don" style="display:inline-block;padding:10px 16px;background:#172033;color:#fff;border-radius:8px;text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap">Nous soutenir</a></div></header>` },
@@ -430,6 +459,9 @@ export default function AdminStudioVisualBuilder() {
   const [selectedComponent, setSelectedComponent] = useState<any>(null);
   const [selectedTagName, setSelectedTagName] = useState("");
   const [selectedText, setSelectedText] = useState("");
+  const [customCode, setCustomCode] = useState("");
+  const [customCodeMode, setCustomCodeMode] = useState<CustomCodeMode>("fragment");
+  const [customCodeAllowScripts, setCustomCodeAllowScripts] = useState(false);
   const [selectedStyles, setSelectedStyles] = useState({ color: "", backgroundColor: "", fontSize: "", padding: "", borderRadius: "", textAlign: "", lineHeight: "", letterSpacing: "", fontFamily: "", fontWeight: "", width: "", maxWidth: "", height: "", objectFit: "", position: "", top: "", right: "", bottom: "", left: "", zIndex: "", transform: "" });
   const [videoSettings, setVideoSettings] = useState({ controls: false, autoplay: false, loop: false, muted: false, poster: "" });
   const [selectedLocked, setSelectedLocked] = useState(false);
@@ -1554,6 +1586,17 @@ export default function AdminStudioVisualBuilder() {
     setSelectedComponent(component);
     setSelectedTagName(tagName);
     setSelectedText(readSelectedText(component));
+    const customAttributes = component?.getAttributes?.() || {};
+    if (isCustomCodeComponent(component)) {
+      const source = String(customAttributes[CUSTOM_CODE_SOURCE_ATTR] || "");
+      setCustomCode(source);
+      setCustomCodeMode(customAttributes[CUSTOM_CODE_MODE_ATTR] === "document" ? "document" : detectCustomCodeMode(source));
+      setCustomCodeAllowScripts(customAttributes[CUSTOM_CODE_SCRIPTS_ATTR] === "true");
+    } else {
+      setCustomCode("");
+      setCustomCodeMode("fragment");
+      setCustomCodeAllowScripts(false);
+    }
     setSelectedLocked(component?.get?.("removable") === false);
     setSelectedAnimation(String(styles.animationName || "none"));
     setSelectedHref(String(attributes.href || ""));
@@ -1627,6 +1670,33 @@ export default function AdminStudioVisualBuilder() {
     selectedComponent.addStyle?.({ position: "absolute", top: "20px", right: "20px", left: undefined, bottom: undefined, width: "42%", maxWidth: "100%", height: "auto", zIndex: "3", transform: "rotate(0deg) scaleX(1) scaleY(1)" });
     handleSelectedComponent(selectedComponent);
     setHasUnsavedChanges(true);
+  };
+
+  const applyCustomCode = () => {
+    if (!selectedComponent || !isCustomCodeComponent(selectedComponent)) return;
+    const mode = detectCustomCodeMode(customCode);
+    const srcdoc = buildCustomCodeSrcdoc(customCode, customCodeAllowScripts);
+    selectedComponent.components?.({
+      type: "default",
+      tagName: "iframe",
+      attributes: {
+        title: "Aperçu du code personnalisé",
+        srcdoc,
+        sandbox: customCodeAllowScripts ? "allow-scripts" : "",
+        loading: "lazy",
+        style: "width:100%;min-height:220px;border:0;display:block;background:#fff;",
+      },
+    });
+    selectedComponent.addAttributes?.({
+      [CUSTOM_CODE_ATTR]: "true",
+      [CUSTOM_CODE_SOURCE_ATTR]: customCode,
+      [CUSTOM_CODE_MODE_ATTR]: mode,
+      [CUSTOM_CODE_SCRIPTS_ATTR]: String(customCodeAllowScripts),
+    });
+    selectedComponent.addStyle?.({ width: "100%", maxWidth: "100%", overflow: "hidden" });
+    setCustomCodeMode(mode);
+    setHasUnsavedChanges(true);
+    setLayerRevision(previous => previous + 1);
   };
 
   const updateSelectedText = (value: string) => {
@@ -1918,6 +1988,7 @@ export default function AdminStudioVisualBuilder() {
           {activePanel === "properties" && (selectedComponent ? <div className="mt-4 space-y-4">
             <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2"><p className="text-xs text-emerald-950">Élément sélectionné : <span className="font-bold text-emerald-950">{selectedTagName}</span></p><span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${getLayerToneMeta(selectedTagName).badgeClass}`}>{getLayerToneMeta(selectedTagName).family}</span></div>{contentEditMode && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-900">Mode contenu actif : le texte, les liens et les textes alternatifs sont modifiables. Les styles, calques et actions structurelles sont protégés.</p>}
             {findRepeatableAncestor(selectedComponent) && <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 p-3"><p className="text-xs font-bold text-cyan-950">Bloc répétitif · {findRepeatableAncestor(selectedComponent)?.getAttributes?.()?.["data-mazigho-repeatable-item"] === "faq" ? "FAQ" : findRepeatableAncestor(selectedComponent)?.getAttributes?.()?.["data-mazigho-repeatable-item"] === "categories" ? "Catégories" : findRepeatableAncestor(selectedComponent)?.getAttributes?.()?.["data-mazigho-repeatable-item"] === "visual-cards" ? "Cartes visuelles" : "Étapes"}</p><p className="mt-1 text-[11px] text-cyan-900">Ajoutez, dupliquez ou supprimez cet élément sans modifier le code.</p><div className="mt-2 grid grid-cols-3 gap-1.5"><button type="button" onClick={addRepeatableItem} className="rounded border border-cyan-300 bg-white px-2 py-1.5 text-[10px] font-bold text-cyan-900 hover:bg-cyan-100">Ajouter</button><button type="button" onClick={duplicateRepeatableItem} className="rounded border border-cyan-300 bg-white px-2 py-1.5 text-[10px] font-bold text-cyan-900 hover:bg-cyan-100">Dupliquer</button><button type="button" onClick={removeRepeatableItem} className="rounded border border-red-200 bg-white px-2 py-1.5 text-[10px] font-bold text-red-700 hover:bg-red-50">Supprimer</button></div></div>}<div className="flex flex-wrap gap-2"><button type="button" onClick={duplicateSelected} disabled={selectedLocked || contentEditMode} className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-2 text-xs font-semibold text-violet-900 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40"><Copy className="h-3.5 w-3.5" />Dupliquer</button><button type="button" onClick={removeSelected} disabled={selectedLocked || contentEditMode} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" />Supprimer</button><button type="button" onClick={toggleSelectedLock} disabled={contentEditMode} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100">{selectedLocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}{selectedLocked ? "Déverrouiller" : "Verrouiller"}</button></div>
+            {isCustomCodeComponent(selectedComponent) && <div className="space-y-3 rounded-xl border border-fuchsia-300 bg-fuchsia-50/70 p-3" data-testid="custom-code-editor"><div><p className="text-xs font-bold text-fuchsia-950">Code personnalisé HTML</p><p className="mt-1 text-[11px] leading-5 text-fuchsia-900">Fragment ou document complet détecté automatiquement. L’aperçu est isolé dans une iframe et ne modifie pas le DOM de MAZIGHO.</p></div><label className="block space-y-1"><span className="text-[11px] font-semibold text-fuchsia-950">Code HTML / CSS / JavaScript</span><textarea value={customCode} onChange={event => { setCustomCode(event.target.value); setCustomCodeMode(detectCustomCodeMode(event.target.value)); }} rows={14} spellCheck={false} className="w-full rounded-lg border border-fuchsia-200 bg-white p-2 font-mono text-[11px] leading-5 outline-none focus:ring-2 focus:ring-fuchsia-500" placeholder="<section>...</section>" /></label><div className="grid grid-cols-2 gap-2"><label className="space-y-1"><span className="text-[11px] font-semibold text-fuchsia-950">Format reconnu</span><select value={customCodeMode} onChange={event => setCustomCodeMode(event.target.value as CustomCodeMode)} className="w-full rounded-lg border border-fuchsia-200 bg-white px-2 py-2 text-xs"><option value="fragment">Fragment HTML</option><option value="document">Document HTML complet</option></select></label><label className="flex items-end gap-2 rounded-lg border border-fuchsia-200 bg-white px-2 py-2 text-[11px] font-semibold text-fuchsia-950"><input type="checkbox" checked={customCodeAllowScripts} onChange={event => setCustomCodeAllowScripts(event.target.checked)} />Autoriser JavaScript dans l’iframe</label></div>{customCodeAllowScripts && <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[10px] leading-4 text-amber-950">Le script reste confiné à une iframe sandboxée sans accès same-origin, stockage, cookies ni navigation de la page MAZIGHO.</p>}<button type="button" onClick={applyCustomCode} className="w-full rounded-lg bg-fuchsia-700 px-3 py-2 text-xs font-bold text-white hover:bg-fuchsia-800">Actualiser l’aperçu isolé</button></div>}
             <label className="block space-y-1.5 rounded-xl border border-sky-200/80 bg-sky-50/40 p-2.5"><span className="flex items-center gap-1.5 text-xs font-bold text-sky-950"><Type className="h-3.5 w-3.5 text-sky-600" />Texte</span><textarea value={selectedText} onChange={event => updateSelectedText(event.target.value)} rows={4} className="w-full rounded-lg border border-sky-200 bg-white p-2 text-sm outline-none focus:ring-2 focus:ring-sky-500" /></label>
             <label className="block space-y-1.5 rounded-xl border border-rose-200/80 bg-rose-50/40 p-2.5"><span className="text-xs font-bold text-rose-950">Lien</span><input type="text" value={selectedHref} onChange={event => updateSelectedAttribute("href", event.target.value)} placeholder="/boutique ou https://…" className="w-full rounded-lg border border-rose-200 bg-white px-2 py-2 text-xs outline-none focus:ring-2 focus:ring-rose-500" /><span className="text-[11px] text-rose-800/80">Chemins internes, HTTPS, e-mail et téléphone uniquement.</span></label>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">Texte alternatif de l’image</span><input type="text" value={selectedAlt} onChange={event => updateSelectedAttribute("alt", event.target.value)} placeholder="Décrivez l’image" className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs outline-none focus:ring-2 focus:ring-fuchsia-500" /></label><label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">Animation sûre</span><select value={selectedAnimation} onChange={event => updateSelectedAnimation(event.target.value)} disabled={contentEditMode} className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs disabled:opacity-50">{animationPresets.map(preset => <option key={preset.id} value={preset.id}>{preset.label}</option>)}</select><span className="text-[11px] text-slate-500">CSS uniquement, désactivée automatiquement si le visiteur préfère réduire les mouvements.</span></label>
