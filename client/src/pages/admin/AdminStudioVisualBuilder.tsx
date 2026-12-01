@@ -93,6 +93,24 @@ function addParsedCanvasCss(markup: string, css: string): string {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${style}</head><body>${markup}</body></html>`;
 }
 
+function splitCustomCodeSource(source: string): { html: string; css: string } {
+  const styles: string[] = [];
+  const html = source.replace(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, (_match, content: string) => {
+    styles.push(content.trim());
+    return "";
+  }).trim();
+  return { html, css: styles.join("\n\n").trim() };
+}
+
+function composeCustomCodeSource(html: string, css: string, mode: CustomCodeMode): string {
+  const cleanHtml = html.trim();
+  const style = css.trim() ? `<style>${css.trim()}</style>` : "";
+  if (mode === "fragment") return `${style}${cleanHtml}`;
+  if (/<head(?:\s|>)/i.test(cleanHtml)) return cleanHtml.replace(/(<head(?:\s[^>]*)?>)/i, `$1${style}`);
+  if (/<html(?:\s|>)/i.test(cleanHtml)) return cleanHtml.replace(/(<html(?:\s[^>]*)?>)/i, `$1<head>${style}</head>`);
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${style}</head><body>${cleanHtml}</body></html>`;
+}
+
 function isCustomCodePreview(component: any): boolean {
   return component?.components?.().models?.some((child: any) =>
     String(child?.get?.("tagName") || "").toLowerCase() === "iframe"
@@ -400,6 +418,8 @@ export default function AdminStudioVisualBuilder() {
   const [selectedTagName, setSelectedTagName] = useState("");
   const [selectedText, setSelectedText] = useState("");
   const [customCode, setCustomCode] = useState("");
+  const [customCodeHtml, setCustomCodeHtml] = useState("");
+  const [customCodeCss, setCustomCodeCss] = useState("");
   const [customCodeMode, setCustomCodeMode] = useState<CustomCodeMode>("fragment");
   const [customCodeAllowScripts, setCustomCodeAllowScripts] = useState(false);
   const [selectedStyles, setSelectedStyles] = useState({ color: "", backgroundColor: "", fontSize: "", padding: "", borderRadius: "", textAlign: "", lineHeight: "", letterSpacing: "", fontFamily: "", fontWeight: "", width: "", maxWidth: "", height: "", objectFit: "", position: "", top: "", right: "", bottom: "", left: "", zIndex: "", transform: "" });
@@ -1296,7 +1316,10 @@ export default function AdminStudioVisualBuilder() {
         || (parsedMarkupLooksLikeCustomCode ? markupSource : "");
       const mode = customAttributes[CUSTOM_CODE_MODE_ATTR] === "document" ? "document" : detectCustomCodeMode(recoveredSource);
       const allowScripts = customAttributes[CUSTOM_CODE_SCRIPTS_ATTR] === "true";
+      const codeParts = splitCustomCodeSource(recoveredSource);
       setCustomCode(recoveredSource);
+      setCustomCodeHtml(codeParts.html);
+      setCustomCodeCss(codeParts.css);
       setCustomCodeMode(mode);
       setCustomCodeAllowScripts(allowScripts);
       // Un ancien collage via le CodeManager GrapesJS peut laisser le document
@@ -1329,6 +1352,8 @@ export default function AdminStudioVisualBuilder() {
       setActivePanel("properties");
     } else {
       setCustomCode("");
+      setCustomCodeHtml("");
+      setCustomCodeCss("");
       setCustomCodeMode("fragment");
       setCustomCodeAllowScripts(false);
     }
@@ -1411,7 +1436,9 @@ export default function AdminStudioVisualBuilder() {
   const applyCustomCode = () => {
     if (!selectedComponent || !isCustomCodeComponent(selectedComponent)) return;
     const mode = customCodeMode;
-    const srcdoc = buildCustomCodeSrcdoc(customCode, customCodeAllowScripts, mode);
+    const source = composeCustomCodeSource(customCodeHtml, customCodeCss, mode);
+    setCustomCode(source);
+    const srcdoc = buildCustomCodeSrcdoc(source, customCodeAllowScripts, mode);
     selectedComponent.components?.({
       type: "default",
       tagName: "iframe",
@@ -1425,7 +1452,7 @@ export default function AdminStudioVisualBuilder() {
     });
     selectedComponent.addAttributes?.({
       [CUSTOM_CODE_ATTR]: "true",
-      [CUSTOM_CODE_SOURCE_ATTR]: customCode,
+      [CUSTOM_CODE_SOURCE_ATTR]: source,
       [CUSTOM_CODE_MODE_ATTR]: mode,
       [CUSTOM_CODE_SCRIPTS_ATTR]: String(customCodeAllowScripts),
     });
@@ -1721,7 +1748,7 @@ export default function AdminStudioVisualBuilder() {
           {activePanel === "properties" && (selectedComponent ? <div className="mt-4 space-y-4">
             <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2"><p className="text-xs text-emerald-950">Élément sélectionné : <span className="font-bold text-emerald-950">{selectedTagName}</span></p><span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${getLayerToneMeta(selectedTagName).badgeClass}`}>{getLayerToneMeta(selectedTagName).family}</span></div>{contentEditMode && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-900">Mode contenu actif : le texte, les liens et les textes alternatifs sont modifiables. Les styles, calques et actions structurelles sont protégés.</p>}
             {findRepeatableAncestor(selectedComponent) && <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 p-3"><p className="text-xs font-bold text-cyan-950">Bloc répétitif · {findRepeatableAncestor(selectedComponent)?.getAttributes?.()?.["data-mazigho-repeatable-item"] === "faq" ? "FAQ" : findRepeatableAncestor(selectedComponent)?.getAttributes?.()?.["data-mazigho-repeatable-item"] === "categories" ? "Catégories" : findRepeatableAncestor(selectedComponent)?.getAttributes?.()?.["data-mazigho-repeatable-item"] === "visual-cards" ? "Cartes visuelles" : "Étapes"}</p><p className="mt-1 text-[11px] text-cyan-900">Ajoutez, dupliquez ou supprimez cet élément sans modifier le code.</p><div className="mt-2 grid grid-cols-3 gap-1.5"><button type="button" onClick={addRepeatableItem} className="rounded border border-cyan-300 bg-white px-2 py-1.5 text-[10px] font-bold text-cyan-900 hover:bg-cyan-100">Ajouter</button><button type="button" onClick={duplicateRepeatableItem} className="rounded border border-cyan-300 bg-white px-2 py-1.5 text-[10px] font-bold text-cyan-900 hover:bg-cyan-100">Dupliquer</button><button type="button" onClick={removeRepeatableItem} className="rounded border border-red-200 bg-white px-2 py-1.5 text-[10px] font-bold text-red-700 hover:bg-red-50">Supprimer</button></div></div>}<div className="flex flex-wrap gap-2"><button type="button" onClick={duplicateSelected} disabled={selectedLocked || contentEditMode} className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-2 text-xs font-semibold text-violet-900 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40"><Copy className="h-3.5 w-3.5" />Dupliquer</button><button type="button" onClick={removeSelected} disabled={selectedLocked || contentEditMode} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" />Supprimer</button><button type="button" onClick={toggleSelectedLock} disabled={contentEditMode} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100">{selectedLocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}{selectedLocked ? "Déverrouiller" : "Verrouiller"}</button></div>
-            {isCustomCodeComponent(selectedComponent) && <div className="space-y-3 rounded-xl border border-fuchsia-300 bg-fuchsia-50/70 p-3" data-testid="custom-code-editor"><div><p className="text-xs font-bold text-fuchsia-950">Code personnalisé HTML</p><p className="mt-1 text-[11px] leading-5 text-fuchsia-900">Écrivez, collez, modifiez ou effacez directement le code HTML/CSS/JavaScript du bloc. Le CodeManager générique de GrapesJS reste réservé au canvas global ; utilisez ce champ pour conserver la source complète du bloc.</p><p className="mt-1 text-[11px] leading-5 text-fuchsia-900">Fragment ou document complet détecté automatiquement. L’aperçu est isolé dans une iframe et ne modifie pas le DOM de MAZIGHO.</p></div><label className="block space-y-1"><span className="text-[11px] font-semibold text-fuchsia-950">Code HTML / CSS / JavaScript</span><textarea value={customCode} onChange={event => { const value = event.target.value; setCustomCode(value); setCustomCodeMode(detectCustomCodeMode(value)); setHasUnsavedChanges(true); setPreflightChecked(false); }} rows={18} spellCheck={false} data-testid="custom-code-source" className="w-full rounded-lg border border-fuchsia-200 bg-white p-2 font-mono text-[11px] leading-5 outline-none focus:ring-2 focus:ring-fuchsia-500" placeholder="<section>...</section>" /></label><div className="grid grid-cols-2 gap-2"><label className="space-y-1"><span className="text-[11px] font-semibold text-fuchsia-950">Format reconnu</span><select value={customCodeMode} onChange={event => { setCustomCodeMode(event.target.value as CustomCodeMode); setHasUnsavedChanges(true); }} className="w-full rounded-lg border border-fuchsia-200 bg-white px-2 py-2 text-xs"><option value="fragment">Fragment HTML</option><option value="document">Document HTML complet</option></select></label><label className="flex items-end gap-2 rounded-lg border border-fuchsia-200 bg-white px-2 py-2 text-[11px] font-semibold text-fuchsia-950"><input type="checkbox" checked={customCodeAllowScripts} onChange={event => { setCustomCodeAllowScripts(event.target.checked); setHasUnsavedChanges(true); }} />Autoriser JavaScript dans l’iframe</label></div>{customCodeAllowScripts && <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[10px] leading-4 text-amber-950">Le script reste confiné à une iframe sandboxée sans accès same-origin, stockage, cookies ni navigation de la page MAZIGHO.</p>}<button type="button" onClick={applyCustomCode} className="w-full rounded-lg bg-fuchsia-700 px-3 py-2 text-xs font-bold text-white hover:bg-fuchsia-800">Actualiser l’aperçu isolé</button></div>}
+            {isCustomCodeComponent(selectedComponent) && <div className="space-y-3 rounded-xl border border-fuchsia-300 bg-fuchsia-50/70 p-3" data-testid="custom-code-editor"><div><p className="text-xs font-bold text-fuchsia-950">Code personnalisé HTML + CSS</p><p className="mt-1 text-[11px] leading-5 text-fuchsia-900">Écrivez, collez, modifiez ou effacez directement le HTML et le CSS dans les deux zones ci-dessous. Le code ne devient actif dans le canvas qu’après « Actualiser l’aperçu isolé ».</p><p className="mt-1 text-[11px] leading-5 text-fuchsia-900">L’aperçu est rendu dans une iframe sandboxée ; le JavaScript reste désactivé par défaut.</p></div><label className="block space-y-1"><span className="text-[11px] font-semibold text-fuchsia-950">HTML</span><textarea value={customCodeHtml} onChange={event => { const value = event.target.value; setCustomCodeHtml(value); setCustomCodeMode(detectCustomCodeMode(value)); setHasUnsavedChanges(true); setPreflightChecked(false); }} rows={14} spellCheck={false} data-testid="custom-code-source" data-testid-html="custom-code-html" className="w-full rounded-lg border border-fuchsia-200 bg-white p-2 font-mono text-[11px] leading-5 outline-none focus:ring-2 focus:ring-fuchsia-500" placeholder="<section>...</section> ou un document HTML complet" /></label><label className="block space-y-1"><span className="text-[11px] font-semibold text-fuchsia-950">CSS</span><textarea value={customCodeCss} onChange={event => { setCustomCodeCss(event.target.value); setHasUnsavedChanges(true); setPreflightChecked(false); }} rows={10} spellCheck={false} data-testid="custom-code-css" className="w-full rounded-lg border border-fuchsia-200 bg-white p-2 font-mono text-[11px] leading-5 outline-none focus:ring-2 focus:ring-fuchsia-500" placeholder="body { margin: 0; }" /></label><div className="grid grid-cols-2 gap-2"><label className="space-y-1"><span className="text-[11px] font-semibold text-fuchsia-950">Format reconnu</span><select value={customCodeMode} onChange={event => { setCustomCodeMode(event.target.value as CustomCodeMode); setHasUnsavedChanges(true); }} className="w-full rounded-lg border border-fuchsia-200 bg-white px-2 py-2 text-xs"><option value="fragment">Fragment HTML</option><option value="document">Document HTML complet</option></select></label><label className="flex items-end gap-2 rounded-lg border border-fuchsia-200 bg-white px-2 py-2 text-[11px] font-semibold text-fuchsia-950"><input type="checkbox" checked={customCodeAllowScripts} onChange={event => { setCustomCodeAllowScripts(event.target.checked); setHasUnsavedChanges(true); }} />Autoriser JavaScript dans l’iframe</label></div>{customCodeAllowScripts && <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[10px] leading-4 text-amber-950">Le script reste confiné à une iframe sandboxée sans accès same-origin, stockage, cookies ni navigation de la page MAZIGHO.</p>}<button type="button" onClick={applyCustomCode} className="w-full rounded-lg bg-fuchsia-700 px-3 py-2 text-xs font-bold text-white hover:bg-fuchsia-800">Actualiser l’aperçu isolé</button></div>}
             <label className="block space-y-1.5 rounded-xl border border-sky-200/80 bg-sky-50/40 p-2.5"><span className="flex items-center gap-1.5 text-xs font-bold text-sky-950"><Type className="h-3.5 w-3.5 text-sky-600" />Texte</span><textarea value={selectedText} onChange={event => updateSelectedText(event.target.value)} rows={4} className="w-full rounded-lg border border-sky-200 bg-white p-2 text-sm outline-none focus:ring-2 focus:ring-sky-500" /></label>
             <label className="block space-y-1.5 rounded-xl border border-rose-200/80 bg-rose-50/40 p-2.5"><span className="text-xs font-bold text-rose-950">Lien</span><input type="text" value={selectedHref} onChange={event => updateSelectedAttribute("href", event.target.value)} placeholder="/boutique ou https://…" className="w-full rounded-lg border border-rose-200 bg-white px-2 py-2 text-xs outline-none focus:ring-2 focus:ring-rose-500" /><span className="text-[11px] text-rose-800/80">Chemins internes, HTTPS, e-mail et téléphone uniquement.</span></label>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">Texte alternatif de l’image</span><input type="text" value={selectedAlt} onChange={event => updateSelectedAttribute("alt", event.target.value)} placeholder="Décrivez l’image" className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs outline-none focus:ring-2 focus:ring-fuchsia-500" /></label><label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">Animation sûre</span><select value={selectedAnimation} onChange={event => updateSelectedAnimation(event.target.value)} disabled={contentEditMode} className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs disabled:opacity-50">{animationPresets.map(preset => <option key={preset.id} value={preset.id}>{preset.label}</option>)}</select><span className="text-[11px] text-slate-500">CSS uniquement, désactivée automatiquement si le visiteur préfère réduire les mouvements.</span></label>
