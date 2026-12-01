@@ -70,6 +70,20 @@ function isCustomCodeComponent(component: any): boolean {
   return component?.getAttributes?.()?.[CUSTOM_CODE_ATTR] === "true";
 }
 
+function readCustomCodeText(component: any): string {
+  return component?.components?.().models
+    ?.filter((child: any) => child?.get?.("type") === "textnode")
+    ?.map((child: any) => String(child.get?.("content") || ""))
+    ?.join("")
+    ?.trim() || "";
+}
+
+function isCustomCodePreview(component: any): boolean {
+  return component?.components?.().models?.some((child: any) =>
+    String(child?.get?.("tagName") || "").toLowerCase() === "iframe"
+  ) ?? false;
+}
+
 const defaultBuilderPage: BuilderPage = { id: "home", title: "Accueil", slug: "/", project: {} };
 
 const modes: Array<{ id: BuilderMode; title: string; eyebrow: string; description: string; icon: typeof Plus; tone: string; steps: string[] }> = [
@@ -1257,10 +1271,38 @@ export default function AdminStudioVisualBuilder() {
     setSelectedText(readSelectedText(component));
     const customAttributes = component?.getAttributes?.() || {};
     if (isCustomCodeComponent(component)) {
-      const source = String(customAttributes[CUSTOM_CODE_SOURCE_ATTR] || "");
-      setCustomCode(source);
-      setCustomCodeMode(customAttributes[CUSTOM_CODE_MODE_ATTR] === "document" ? "document" : detectCustomCodeMode(source));
-      setCustomCodeAllowScripts(customAttributes[CUSTOM_CODE_SCRIPTS_ATTR] === "true");
+      const storedSource = String(customAttributes[CUSTOM_CODE_SOURCE_ATTR] || "");
+      const textSource = readCustomCodeText(component);
+      const recoveredSource = storedSource || (/<!doctype\s+html|<html(?:\s|>)/i.test(textSource) ? textSource : "");
+      const mode = customAttributes[CUSTOM_CODE_MODE_ATTR] === "document" ? "document" : detectCustomCodeMode(recoveredSource);
+      const allowScripts = customAttributes[CUSTOM_CODE_SCRIPTS_ATTR] === "true";
+      setCustomCode(recoveredSource);
+      setCustomCodeMode(mode);
+      setCustomCodeAllowScripts(allowScripts);
+      // Un ancien collage via le CodeManager GrapesJS peut laisser le document
+      // comme textnode. Le convertir ici évite de l’afficher littéralement dans
+      // le canvas et conserve le même chemin sandboxé que le bouton d’aperçu.
+      if (recoveredSource && (!storedSource || !isCustomCodePreview(component))) {
+        const srcdoc = buildCustomCodeSrcdoc(recoveredSource, allowScripts, mode);
+        component.components?.({
+          type: "default",
+          tagName: "iframe",
+          attributes: {
+            title: "Aperçu du code personnalisé",
+            srcdoc,
+            sandbox: allowScripts ? "allow-scripts" : "",
+            loading: "lazy",
+            style: "width:100%;min-height:220px;border:0;display:block;background:#fff;",
+          },
+        });
+        component.addAttributes?.({
+          [CUSTOM_CODE_SOURCE_ATTR]: recoveredSource,
+          [CUSTOM_CODE_MODE_ATTR]: mode,
+          [CUSTOM_CODE_SCRIPTS_ATTR]: String(allowScripts),
+        });
+        component.addStyle?.({ width: "100%", maxWidth: "100%", overflow: "hidden" });
+        setHasUnsavedChanges(true);
+      }
       // L’éditeur custom est rendu dans l’onglet Propriétés. Le sélectionner
       // automatiquement évite de rester dans la vue Code générique de
       // GrapesJS, qui ne connaît pas notre source persistée.
