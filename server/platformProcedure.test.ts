@@ -128,6 +128,11 @@ describe("MAZIGHO Studio platform guard", () => {
     await expect(caller.admin.studio.getVisualBuilderCloneSource({ storeId: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(caller.admin.studio.uploadVisualBuilderImage({ storeId: 1, fileName: "visuel.png", dataUrl: "data:image/png;base64,aGVsbG8=" })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(caller.admin.studio.uploadVisualBuilderVideo({ storeId: 1, fileName: "visuel.mp4", dataUrl: "data:video/mp4;base64,aGVsbG8=" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.admin.studio.getScreenshotBuilderQuota()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.admin.studio.generateVisualDraftFromScreenshots({
+      outputFormat: "fragment",
+      screenshots: [{ role: "homepage", dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" }],
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(caller.admin.studio.getOwnerCollectionDrafts({ storeId: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(caller.admin.studio.saveOwnerCollectionDrafts({ storeId: 1, collections: [{ id: "collection-1", title: "Collection privée", description: "Une collection préparée sans produit ni prix.", featured: true }] })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(caller.admin.studio.getOwnerProductDrafts({ storeId: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -204,6 +209,11 @@ describe("MAZIGHO Studio platform guard", () => {
     await expect(caller.owner.acknowledgeCustomDomainGuide()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(caller.owner.getOrderItemSummaries({ orderId: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(caller.owner.updateOrderTracking({ orderId: 1, status: "shipped" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.admin.studio.getScreenshotBuilderQuota()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.admin.studio.generateVisualDraftFromScreenshots({
+      outputFormat: "fragment",
+      screenshots: [{ role: "homepage", dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" }],
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("blocks all store mutations while a support session is active", async () => {

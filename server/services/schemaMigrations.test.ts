@@ -173,3 +173,17 @@ describe("independent site analytics migration", () => {
     expect(migration).not.toMatch(/DROP|TRUNCATE|DELETE|ipAddress|email|userId/i);
   });
 });
+
+describe("studio screenshot builder usage migration", () => {
+  it("registers the aggregate-only Studio screenshot builder usage counter", () => {
+    const runner = worktreeFile("scripts/apply-schema-migrations.mjs");
+    const migration = worktreeFile("drizzle/0067_studio_screenshot_builder_usage.sql");
+    expect(runner).toContain('["0067_studio_screenshot_builder_usage", "drizzle/0067_studio_screenshot_builder_usage.sql"]');
+    expect(migration).toContain("CREATE TABLE IF NOT EXISTS `studioScreenshotBuilderUsage`");
+    expect(migration).toContain("`userId` int NOT NULL");
+    expect(migration).toContain("`periodKey` varchar(10) NOT NULL");
+    expect(migration).toContain("studio_screenshot_builder_usage_user_period_unique");
+    const ddlOnly = migration.replace(/^\s*--.*$/gm, "");
+    expect(ddlOnly).not.toMatch(/DROP|TRUNCATE|DELETE|blob|prompt|html|secret|api[_ -]?key/i);
+  });
+});

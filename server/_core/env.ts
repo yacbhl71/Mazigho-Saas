@@ -21,4 +21,7 @@ export const ENV = {
   clonerEnabled: (process.env.CLONER_ENABLED ?? "false").toLowerCase() === "true",
   clonerServiceUrl: process.env.CLONER_SERVICE_URL ?? "",
   clonerApiKey: process.env.CLONER_API_KEY ?? "",
+  screenshotBuilderEnabled: (process.env.SCREENSHOT_BUILDER_ENABLED ?? "false").toLowerCase() === "true",
+  screenshotBuilderModel: process.env.SCREENSHOT_BUILDER_MODEL ?? "",
+  screenshotBuilderAllowedModels: process.env.SCREENSHOT_BUILDER_ALLOWED_MODELS ?? "",
 };

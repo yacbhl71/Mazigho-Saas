@@ -49,6 +49,18 @@ import {
   parseStoreHandoverSignoffRecord,
   type HandoverManualCheckKey,
 } from "./services/storeHandoverChecklist";
+import {
+  SCREENSHOT_BUILDER_MAX_IMAGES,
+  screenshotOutputFormatSchema,
+  screenshotRoleSchema,
+} from "../shared/screenshotStoreDraft";
+import {
+  ScreenshotStoreGeneratorError,
+  consumeScreenshotBuilderBurstLimit,
+  generateStoreDraftFromScreenshots,
+  getScreenshotBuilderRuntimeConfig,
+  resolveAuthorizedVisionModel,
+} from "./services/screenshotStoreGenerator";
 
 /** Supplier imports are a Pro benefit unless Studio explicitly grants one client store. */
 async function assertDropshippingAccess(storeId: number | undefined) {
@@ -3096,6 +3108,135 @@ export const adminRouter = router({
       const { url } = await storagePut(`studio-builder/${input.storeId}/${Date.now()}-${safeName}.${video.extension}`, video.buffer, video.contentType, { storeId: input.storeId, quotaBytes: entitlements.mediaQuotaBytes });
       logAudit(ctx, { action: "studio.visual_builder.video.upload", entityType: "store", entityId: input.storeId, summary: "Vidéo téléversée dans le constructeur visuel", metadata: { publicationExecuted: false, publicStorefront: false, contentType: video.contentType } });
       return { url, contentType: video.contentType };
+    }),
+    getScreenshotBuilderQuota: platformProcedure.query(async ({ ctx }) => {
+      const config = getScreenshotBuilderRuntimeConfig();
+      const usage = await db.getStudioScreenshotBuilderUsage(ctx.user.id, {
+        dailyLimit: config.dailyLimit,
+        monthlyLimit: config.monthlyLimit,
+      });
+      return {
+        enabled: config.enabled,
+        ready: config.ready,
+        unavailableReason: config.unavailableReason,
+        dailyLimit: usage.dailyLimit,
+        dailyUsed: usage.dailyUsed,
+        dailyRemaining: usage.dailyRemaining,
+        monthlyLimit: usage.monthlyLimit,
+        monthlyUsed: usage.monthlyUsed,
+        monthlyRemaining: usage.monthlyRemaining,
+        burstMaxRequests: config.burstMaxRequests,
+        burstWindowMinutes: Math.round(config.burstWindowMs / 60_000),
+      };
+    }),
+    generateVisualDraftFromScreenshots: platformProcedure.input(z.object({
+      storeId: z.number().int().positive().nullable().optional(),
+      outputFormat: screenshotOutputFormatSchema.default("fragment"),
+      brandHint: z.string().trim().max(80).optional(),
+      screenshots: z.array(z.object({
+        dataUrl: z.string().min(32).max(4_600_000),
+        role: screenshotRoleSchema.default("homepage"),
+      })).min(1).max(SCREENSHOT_BUILDER_MAX_IMAGES),
+    })).mutation(async ({ ctx, input }) => {
+      if (input.storeId) {
+        const store = await db.getStudioManagedStore(input.storeId);
+        if (!store) throw new TRPCError({ code: "NOT_FOUND", message: "Boutique introuvable." });
+      }
+
+      let config: ReturnType<typeof getScreenshotBuilderRuntimeConfig>;
+      try {
+        config = resolveAuthorizedVisionModel().config;
+      } catch (error) {
+        if (error instanceof ScreenshotStoreGeneratorError) {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: error.message });
+        }
+        throw error;
+      }
+
+      const burst = consumeScreenshotBuilderBurstLimit(ctx.user.id);
+      if (!burst.allowed) {
+        throw new TRPCError({
+          code: "TOO_MANY_REQUESTS",
+          message: `Trop de générations rapprochées. Réessayez dans ${burst.retryAfterSeconds} seconde(s).`,
+        });
+      }
+
+      const quotaLimits = { dailyLimit: config.dailyLimit, monthlyLimit: config.monthlyLimit };
+      let reserved = false;
+      let usage: db.StudioScreenshotBuilderUsageSummary;
+      try {
+        usage = await db.reserveStudioScreenshotBuilderSlot(ctx.user.id, quotaLimits);
+        reserved = true;
+      } catch (error) {
+        if (error instanceof Error && error.message === "STUDIO_SCREENSHOT_BUILDER_DAILY_LIMIT_REACHED") {
+          throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Quota journalier atteint pour la génération depuis captures." });
+        }
+        if (error instanceof Error && error.message === "STUDIO_SCREENSHOT_BUILDER_MONTHLY_LIMIT_REACHED") {
+          throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Quota mensuel atteint pour la génération depuis captures." });
+        }
+        throw error;
+      }
+
+      try {
+        const result = await generateStoreDraftFromScreenshots({
+          screenshots: input.screenshots,
+          outputFormat: input.outputFormat,
+          brandHint: input.brandHint,
+        });
+
+        logAudit(ctx, {
+          action: "studio.visual_builder.screenshot_draft.generate",
+          entityType: input.storeId ? "store" : "studio",
+          entityId: input.storeId ?? ctx.user.id,
+          summary: "Brouillon HTML/CSS généré depuis des captures dans le constructeur global",
+          metadata: {
+            screenshotCount: input.screenshots.length,
+            outputFormat: input.outputFormat,
+            sectionCount: result.analysis.sections.length,
+            detectedCandidatesCount: result.draft.detectedCommerce.candidates.length,
+            publicationExecuted: false,
+            autoSaved: false,
+            autoCommerceBound: false,
+          },
+        });
+
+        return {
+          analysis: result.analysis,
+          draft: result.draft,
+          usage,
+          publicationExecuted: false as const,
+          autoSaved: false as const,
+          autoCommerceBound: false as const,
+        };
+      } catch (error) {
+        if (reserved) {
+          await db.releaseStudioScreenshotBuilderSlot(ctx.user.id, quotaLimits).catch(() => {});
+        }
+        if (error instanceof ScreenshotStoreGeneratorError) {
+          if (
+            error.code === "INVALID_IMAGE_COUNT" ||
+            error.code === "INVALID_IMAGE_FORMAT" ||
+            error.code === "IMAGE_TOO_LARGE" ||
+            error.code === "TOTAL_PAYLOAD_TOO_LARGE"
+          ) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+          }
+          if (error.code === "UPSTREAM_QUOTA_EXCEEDED" || error.code === "RATE_LIMITED") {
+            throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: error.message });
+          }
+          if (
+            error.code === "FEATURE_DISABLED" ||
+            error.code === "API_KEY_MISSING" ||
+            error.code === "MODEL_NOT_CONFIGURED" ||
+            error.code === "MODEL_NOT_ALLOWED" ||
+            error.code === "MODEL_DEPRECATED"
+          ) {
+            throw new TRPCError({ code: "PRECONDITION_FAILED", message: error.message });
+          }
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: error.message });
+        }
+        throw error;
+      }
     }),
     saveOwnerBuilderConfiguration: platformProcedure.input(z.object({
       storeId: z.number().int().positive(),

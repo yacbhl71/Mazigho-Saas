@@ -151,7 +151,7 @@ import {
   legacyRituelsProducts,
 } from "./rituelsLegacy";
 
-const { accountTokens, users, stores, storeMemberships, storeProvisioningDrafts, storeSettings, storeAiMonthlyUsage, studioImageGenerationUsage, ownerKnowledgeDocuments, ownerAiConversations, ownerAiConversationMessages, ownerAiWorkspaceDocuments, storeCmsPages, categories, products, productCategories, productImages, ownerProductVariants, productTranslations, publicContentTranslations, productDeliveryProfiles, reviews, contactMessages, orders, orderDecisions, orderItems, orderFulfillmentJobs, orderSupplierOrders, supplierWebhookEvents, accountingEntries, carts, cartItems, banners, settings, promotions, promotionRedemptions, auditLogs, returnRequests, returnRequestItems, returnRequestEvents, customCreationRequests, customCreationRequestEvents, campaigns, stripeConnectedAccounts, stripeLiveConnectedAccounts, lemonSqueezyBillingCheckouts, lemonSqueezySubscriptions, lemonSqueezyWebhookEvents, studioProjectMembers, studioFamilyAnnouncements } = schema;
+const { accountTokens, users, stores, storeMemberships, storeProvisioningDrafts, storeSettings, storeAiMonthlyUsage, studioImageGenerationUsage, studioScreenshotBuilderUsage, ownerKnowledgeDocuments, ownerAiConversations, ownerAiConversationMessages, ownerAiWorkspaceDocuments, storeCmsPages, categories, products, productCategories, productImages, ownerProductVariants, productTranslations, publicContentTranslations, productDeliveryProfiles, reviews, contactMessages, orders, orderDecisions, orderItems, orderFulfillmentJobs, orderSupplierOrders, supplierWebhookEvents, accountingEntries, carts, cartItems, banners, settings, promotions, promotionRedemptions, auditLogs, returnRequests, returnRequestItems, returnRequestEvents, customCreationRequests, customCreationRequestEvents, campaigns, stripeConnectedAccounts, stripeLiveConnectedAccounts, lemonSqueezyBillingCheckouts, lemonSqueezySubscriptions, lemonSqueezyWebhookEvents, studioProjectMembers, studioFamilyAnnouncements } = schema;
 type StorefrontBannerRow = typeof banners.$inferSelect;
 type ProductImageRow = typeof productImages.$inferSelect;
 
@@ -186,6 +186,7 @@ let _storeProvisioningDraftSchemaReady: Promise<void> | null = null;
 let _ownerProductVariantsSchemaReady: Promise<void> | null = null;
 let _storeAiMonthlyUsageSchemaReady: Promise<void> | null = null;
 let _studioImageGenerationUsageSchemaReady: Promise<void> | null = null;
+let _studioScreenshotBuilderUsageSchemaReady: Promise<void> | null = null;
 let _ownerKnowledgeDocumentSchemaReady: Promise<void> | null = null;
 let _ownerAiConversationSchemaReady: Promise<void> | null = null;
 let _ownerAiWorkspaceDocumentSchemaReady: Promise<void> | null = null;
@@ -5104,6 +5105,16 @@ async function ensureStudioImageGenerationUsageSchema() {
     await db.execute(sql.raw("CREATE TABLE IF NOT EXISTS `studioImageGenerationUsage` (`id` int AUTO_INCREMENT PRIMARY KEY, `userId` int NOT NULL, `periodKey` varchar(10) NOT NULL, `requestCount` int NOT NULL DEFAULT 0, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY `studio_image_generation_usage_user_period_unique` (`userId`, `periodKey`), INDEX `studio_image_generation_usage_user_period_idx` (`userId`, `periodKey`))"));
   })();
   return _studioImageGenerationUsageSchemaReady;
+}
+
+async function ensureStudioScreenshotBuilderUsageSchema() {
+  if (_studioScreenshotBuilderUsageSchemaReady) return _studioScreenshotBuilderUsageSchemaReady;
+  _studioScreenshotBuilderUsageSchemaReady = (async () => {
+    const db = await getDb();
+    if (!db) return;
+    await db.execute(sql.raw("CREATE TABLE IF NOT EXISTS `studioScreenshotBuilderUsage` (`id` int AUTO_INCREMENT PRIMARY KEY, `userId` int NOT NULL, `periodKey` varchar(10) NOT NULL, `requestCount` int NOT NULL DEFAULT 0, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY `studio_screenshot_builder_usage_user_period_unique` (`userId`, `periodKey`), INDEX `studio_screenshot_builder_usage_user_period_idx` (`userId`, `periodKey`))"));
+  })();
+  return _studioScreenshotBuilderUsageSchemaReady;
 }
 
 async function ensureOwnerKnowledgeDocumentSchema() {
@@ -10765,6 +10776,157 @@ export async function releaseStudioImageGeneration(userId: number, date = new Da
     WHERE \`userId\` = ${userId} AND \`periodKey\` = ${periodKey}
   `);
   return getStudioImageGenerationUsage(userId, date);
+}
+
+export type StudioScreenshotBuilderUsageSummary = {
+  dailyPeriodKey: string;
+  monthlyPeriodKey: string;
+  dailyUsed: number;
+  dailyLimit: number;
+  dailyRemaining: number;
+  monthlyUsed: number;
+  monthlyLimit: number;
+  monthlyRemaining: number;
+};
+
+function getScreenshotBuilderPeriodKeys(date = new Date()) {
+  const iso = date.toISOString();
+  return {
+    dailyPeriodKey: iso.slice(0, 10),
+    monthlyPeriodKey: iso.slice(0, 7),
+  };
+}
+
+function buildScreenshotBuilderUsageSummary(input: {
+  dailyPeriodKey: string;
+  monthlyPeriodKey: string;
+  dailyUsed: number;
+  monthlyUsed: number;
+  dailyLimit: number;
+  monthlyLimit: number;
+}): StudioScreenshotBuilderUsageSummary {
+  const safeDailyUsed = Math.max(0, Math.floor(input.dailyUsed));
+  const safeMonthlyUsed = Math.max(0, Math.floor(input.monthlyUsed));
+  return {
+    dailyPeriodKey: input.dailyPeriodKey,
+    monthlyPeriodKey: input.monthlyPeriodKey,
+    dailyUsed: safeDailyUsed,
+    dailyLimit: input.dailyLimit,
+    dailyRemaining: Math.max(0, input.dailyLimit - safeDailyUsed),
+    monthlyUsed: safeMonthlyUsed,
+    monthlyLimit: input.monthlyLimit,
+    monthlyRemaining: Math.max(0, input.monthlyLimit - safeMonthlyUsed),
+  };
+}
+
+/**
+ * Returns aggregate daily and monthly usage counts for Studio screenshot-to-store
+ * generation. Never records images, prompts, HTML, or store data.
+ */
+export async function getStudioScreenshotBuilderUsage(
+  userId: number,
+  limits: { dailyLimit: number; monthlyLimit: number },
+  date = new Date()
+): Promise<StudioScreenshotBuilderUsageSummary> {
+  if (!Number.isInteger(userId) || userId <= 0) throw new Error("STUDIO_SCREENSHOT_BUILDER_USER_INVALID");
+  await ensureStudioScreenshotBuilderUsageSchema();
+  const db = await getDb();
+  const { dailyPeriodKey, monthlyPeriodKey } = getScreenshotBuilderPeriodKeys(date);
+  if (!db) {
+    return buildScreenshotBuilderUsageSummary({
+      dailyPeriodKey,
+      monthlyPeriodKey,
+      dailyUsed: 0,
+      monthlyUsed: 0,
+      dailyLimit: limits.dailyLimit,
+      monthlyLimit: limits.monthlyLimit,
+    });
+  }
+  const rows = await db
+    .select({
+      periodKey: studioScreenshotBuilderUsage.periodKey,
+      requestCount: studioScreenshotBuilderUsage.requestCount,
+    })
+    .from(studioScreenshotBuilderUsage)
+    .where(
+      and(
+        eq(studioScreenshotBuilderUsage.userId, userId),
+        inArray(studioScreenshotBuilderUsage.periodKey, [dailyPeriodKey, monthlyPeriodKey])
+      )
+    );
+  const byPeriod = new Map(rows.map(row => [row.periodKey, Number(row.requestCount ?? 0)]));
+  return buildScreenshotBuilderUsageSummary({
+    dailyPeriodKey,
+    monthlyPeriodKey,
+    dailyUsed: byPeriod.get(dailyPeriodKey) ?? 0,
+    monthlyUsed: byPeriod.get(monthlyPeriodKey) ?? 0,
+    dailyLimit: limits.dailyLimit,
+    monthlyLimit: limits.monthlyLimit,
+  });
+}
+
+/**
+ * Atomically reserves one daily and one monthly slot before invoking the vision
+ * model. Rolls back the daily increment if the monthly cap has been reached.
+ */
+export async function reserveStudioScreenshotBuilderSlot(
+  userId: number,
+  limits: { dailyLimit: number; monthlyLimit: number },
+  date = new Date()
+): Promise<StudioScreenshotBuilderUsageSummary> {
+  if (!Number.isInteger(userId) || userId <= 0) throw new Error("STUDIO_SCREENSHOT_BUILDER_USER_INVALID");
+  await ensureStudioScreenshotBuilderUsageSchema();
+  const db = await getDb();
+  if (!db) return getStudioScreenshotBuilderUsage(userId, limits, date);
+  const { dailyPeriodKey, monthlyPeriodKey } = getScreenshotBuilderPeriodKeys(date);
+
+  const [dailyResult] = await db.execute(sql`
+    INSERT INTO \`studioScreenshotBuilderUsage\` (\`userId\`, \`periodKey\`, \`requestCount\`)
+    VALUES (${userId}, ${dailyPeriodKey}, 1)
+    ON DUPLICATE KEY UPDATE \`requestCount\` = IF(\`requestCount\` < ${limits.dailyLimit}, \`requestCount\` + 1, \`requestCount\`)
+  `) as unknown as Array<{ affectedRows?: number }>;
+  if (Number(dailyResult?.affectedRows ?? 0) === 0) {
+    throw new Error("STUDIO_SCREENSHOT_BUILDER_DAILY_LIMIT_REACHED");
+  }
+
+  const [monthlyResult] = await db.execute(sql`
+    INSERT INTO \`studioScreenshotBuilderUsage\` (\`userId\`, \`periodKey\`, \`requestCount\`)
+    VALUES (${userId}, ${monthlyPeriodKey}, 1)
+    ON DUPLICATE KEY UPDATE \`requestCount\` = IF(\`requestCount\` < ${limits.monthlyLimit}, \`requestCount\` + 1, \`requestCount\`)
+  `) as unknown as Array<{ affectedRows?: number }>;
+  if (Number(monthlyResult?.affectedRows ?? 0) === 0) {
+    await db.execute(sql`
+      UPDATE \`studioScreenshotBuilderUsage\`
+      SET \`requestCount\` = GREATEST(0, \`requestCount\` - 1)
+      WHERE \`userId\` = ${userId} AND \`periodKey\` = ${dailyPeriodKey}
+    `);
+    throw new Error("STUDIO_SCREENSHOT_BUILDER_MONTHLY_LIMIT_REACHED");
+  }
+
+  return getStudioScreenshotBuilderUsage(userId, limits, date);
+}
+
+/**
+ * Releases reserved daily and monthly slots when the upstream vision call fails
+ * before a valid draft is produced.
+ */
+export async function releaseStudioScreenshotBuilderSlot(
+  userId: number,
+  limits: { dailyLimit: number; monthlyLimit: number },
+  date = new Date()
+): Promise<StudioScreenshotBuilderUsageSummary> {
+  if (!Number.isInteger(userId) || userId <= 0) throw new Error("STUDIO_SCREENSHOT_BUILDER_USER_INVALID");
+  await ensureStudioScreenshotBuilderUsageSchema();
+  const db = await getDb();
+  if (!db) return getStudioScreenshotBuilderUsage(userId, limits, date);
+  const { dailyPeriodKey, monthlyPeriodKey } = getScreenshotBuilderPeriodKeys(date);
+
+  await db.execute(sql`
+    UPDATE \`studioScreenshotBuilderUsage\`
+    SET \`requestCount\` = GREATEST(0, \`requestCount\` - 1)
+    WHERE \`userId\` = ${userId} AND \`periodKey\` IN (${dailyPeriodKey}, ${monthlyPeriodKey})
+  `);
+  return getStudioScreenshotBuilderUsage(userId, limits, date);
 }
 
 export type StoreDropshippingAccess = {

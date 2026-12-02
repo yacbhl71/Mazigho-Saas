@@ -277,6 +277,22 @@ export const studioImageGenerationUsage = mysqlTable("studioImageGenerationUsage
 export type StudioImageGenerationUsage = typeof studioImageGenerationUsage.$inferSelect;
 export type InsertStudioImageGenerationUsage = typeof studioImageGenerationUsage.$inferInsert;
 
+// Operator-only screenshot-to-store draft counter (daily YYYY-MM-DD & monthly YYYY-MM).
+// Records aggregate counts only; never stores screenshot bytes, prompts, HTML or store data.
+export const studioScreenshotBuilderUsage = mysqlTable("studioScreenshotBuilderUsage", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  periodKey: varchar("periodKey", { length: 10 }).notNull(),
+  requestCount: int("requestCount").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  studioScreenshotBuilderUsageScopeUnique: uniqueIndex("studio_screenshot_builder_usage_user_period_unique").on(table.userId, table.periodKey),
+  studioScreenshotBuilderUsageUserPeriodIndex: index("studio_screenshot_builder_usage_user_period_idx").on(table.userId, table.periodKey),
+}));
+export type StudioScreenshotBuilderUsage = typeof studioScreenshotBuilderUsage.$inferSelect;
+export type InsertStudioScreenshotBuilderUsage = typeof studioScreenshotBuilderUsage.$inferInsert;
+
 // Private knowledge repository for a single store. The original upload is
 // intentionally not retained: normalized extracted text is AES-GCM encrypted
 // before being written, and only the owning store can read its metadata.
