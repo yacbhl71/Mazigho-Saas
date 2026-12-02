@@ -58,11 +58,17 @@ function configureFrontendCors(targetApp: Express) {
     ? []
     : ["http://localhost:3000", "http://localhost:5173"];
   const allowedOrigins = new Set([...configuredOrigins, ...firstPartyOrigins, ...developmentOrigins]);
+  const isCloudflareStudioDeploymentOrigin = (origin: string) => /^https:\/\/[a-f0-9]{8}\.mazigho-studio-preview-2026\.pages\.dev$/.test(origin);
 
   targetApp.use((req, res, next) => {
     const requestOrigin = req.headers.origin;
-    if (typeof requestOrigin === "string" && allowedOrigins.has(requestOrigin.replace(/\/$/, ""))) {
-      res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+    if (typeof requestOrigin === "string") {
+      const normalizedOrigin = requestOrigin.replace(/\/$/, "");
+      if (allowedOrigins.has(normalizedOrigin) || isCloudflareStudioDeploymentOrigin(normalizedOrigin)) {
+        res.setHeader("Access-Control-Allow-Origin", normalizedOrigin);
+      }
+    }
+    if (typeof requestOrigin === "string" && (allowedOrigins.has(requestOrigin.replace(/\/$/, "")) || isCloudflareStudioDeploymentOrigin(requestOrigin.replace(/\/$/, "")))) {
       res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Mazigho-Session, X-Mazigho-Setup-Store-Id, X-Mazigho-Store-Host");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");

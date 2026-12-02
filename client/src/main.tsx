@@ -49,17 +49,19 @@ const queryClient = new QueryClient();
 // Studio may continue using the configured public API origin.
 const configuredApiOrigin = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
 const currentFrontendHostname = typeof window !== "undefined" ? window.location.hostname : "";
+const isCloudflareStudioDeployment = /^[a-f0-9]{8}\.mazigho-studio-preview-2026\.pages\.dev$/.test(currentFrontendHostname);
 const isCloudflareStudioPreview = [
   "mazigho-studio-preview-2026.pages.dev",
   "feat-screenshot-store-builde.mazigho-studio-preview-2026.pages.dev",
-].includes(currentFrontendHostname);
+].includes(currentFrontendHostname) || isCloudflareStudioDeployment;
 const isPublicStorefront = typeof window !== "undefined"
   && ![
     "studio.mazigho.com",
     "studio.mazigho.ch",
     "mazigho-studio-preview-2026.pages.dev",
     "feat-screenshot-store-builde.mazigho-studio-preview-2026.pages.dev",
-  ].includes(currentFrontendHostname);
+  ].includes(currentFrontendHostname)
+  && !isCloudflareStudioDeployment;
 const previewApiOrigin = isCloudflareStudioPreview
   ? "https://attractive-mercy-production-0478c1eb.up.railway.app"
   : "";

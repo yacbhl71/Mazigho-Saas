@@ -12,7 +12,8 @@ export function isStudioHost(host?: string | null) {
   return h === "studio.mazigho.com"
     || h === "studio.mazigho.ch"
     || h === "mazigho-studio-preview-2026.pages.dev"
-    || h === "feat-screenshot-store-builde.mazigho-studio-preview-2026.pages.dev";
+    || h === "feat-screenshot-store-builde.mazigho-studio-preview-2026.pages.dev"
+    || /^[a-f0-9]{8}\.mazigho-studio-preview-2026\.pages\.dev$/.test(h);
 }
 
 /**
