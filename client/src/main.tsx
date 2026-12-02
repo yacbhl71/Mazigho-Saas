@@ -63,7 +63,7 @@ const isPublicStorefront = typeof window !== "undefined"
   ].includes(currentFrontendHostname)
   && !isCloudflareStudioDeployment;
 const previewApiOrigin = isCloudflareStudioPreview
-  ? "https://attractive-mercy-production-0478c1eb.up.railway.app"
+  ? "https://mazigho-saas-staging-screenshot-builder.up.railway.app"
   : "";
 const trpcUrl = isPublicStorefront
   ? "/api/trpc"
