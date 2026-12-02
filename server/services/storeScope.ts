@@ -9,7 +9,10 @@ export function normalizeStoreHost(host?: string | null) {
 /** The operator console has a dedicated hostname, never a customer store. */
 export function isStudioHost(host?: string | null) {
   const h = normalizeStoreHost(host);
-  return h === "studio.mazigho.com" || h === "studio.mazigho.ch";
+  return h === "studio.mazigho.com"
+    || h === "studio.mazigho.ch"
+    || h === "mazigho-studio-preview-2026.pages.dev"
+    || h === "feat-screenshot-store-builde.mazigho-studio-preview-2026.pages.dev";
 }
 
 /**

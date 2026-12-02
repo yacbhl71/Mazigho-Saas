@@ -450,10 +450,13 @@ function Router() {
   const storefrontMaintenanceQuery = trpc.storefront.getMaintenanceMode.useQuery(undefined, { refetchInterval: 60000, refetchOnWindowFocus: false });
   const path = location.split("?")[0];
   const currentHostname = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
+  // Exact Cloudflare Pages branch preview for this staging validation only.
+  // Never broaden this to arbitrary *.pages.dev hosts.
   const isStudioHost =
     currentHostname === "studio.mazigho.com" ||
     currentHostname === "studio.mazigho.ch" ||
-    currentHostname === "mazigho-studio-preview-2026.pages.dev";
+    currentHostname === "mazigho-studio-preview-2026.pages.dev" ||
+    currentHostname === "feat-screenshot-store-builde.mazigho-studio-preview-2026.pages.dev";
   const isIndependentBuilderHost = currentHostname === "builder.mazigho.com" || currentHostname === "builder.mazigho.ch";
   const isSaasLandingHost = currentHostname === "pro.mazigho.com" || currentHostname === "pro.mazigho.ch";
   const isPrimaryMazighoHost = currentHostname === "mazigho.ch" || currentHostname === "www.mazigho.ch";

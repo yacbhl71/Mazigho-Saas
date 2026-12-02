@@ -52,6 +52,7 @@ function configureFrontendCors(targetApp: Express) {
     "https://studio.mazigho.ch",
     "https://studio.mazigho.com",
     "https://mazigho-studio-preview-2026.pages.dev",
+    "https://feat-screenshot-store-builde.mazigho-studio-preview-2026.pages.dev",
   ];
   const developmentOrigins = process.env.NODE_ENV === "production"
     ? []
