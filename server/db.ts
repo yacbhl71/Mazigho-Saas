@@ -22,6 +22,7 @@ import { normalizeOwnerProductVariantDraft, type OwnerProductVariantDraft } from
 import { normalizeStoreMarketSettings, parseStoreMarketSettings, type StoreMarketSettings } from "../shared/storeMarketSettings";
 import { getStoreTaxPolicyForCountry, normalizeStoreTaxPolicies, parseStoreTaxPolicies, type StoreTaxPolicy } from "../shared/storeTaxPolicy";
 import { calculateConvertedCartTotals, convertChfCents, convertToChfCents, currencyConfigFromSettings, isStoreCurrencyCode, type StoreCurrencyConfig } from "../shared/storeCurrency";
+import { assertValidVisualCommerceForPublish, isAllowlistedVisualFontUrl, sanitizeImportedVisualCss, sanitizeImportedVisualHtml, type VisualCommerceCatalogSnapshot } from "../shared/visualCommerceBinding";
 import { createAlgeriaWilayaReferenceSettings, getAlgeriaWilayaDeliveryQuote, isAlgeriaWilayaDeliveryConfigured, normalizeAlgeriaWilayaDeliverySettings, parseAlgeriaWilayaDeliverySettings, type AlgeriaDeliveryMode, type AlgeriaWilayaDeliverySettings } from "../shared/algeriaWilayaDelivery";
 import { getStoreRecoveryHost, getStoreSlugForRecoveryHost, mayUsePlatformStoreFallback, normalizeStoreHost } from "./services/storeScope";
 import { reviewStoreProvisioningDraft } from "./services/storeProvisioningReview";
@@ -5323,11 +5324,91 @@ const STUDIO_VISUAL_BUILDER_PUBLISHED_KEY = "studio_visual_builder_published_v1"
 type StudioVisualBuilderVersion = { id: string; mode: string; project: Record<string, unknown>; createdAt: string };
 
 function sanitizePublishedBuilderHtml(value: string) {
-  return value.replace(/<\/?(script|iframe|object|embed|form)(?:\s[^>]*)?>/gi, "").replace(/\s+on[a-z-]+\s*=\s*(["']).*?\1/gi, "").replace(/javascript\s*:/gi, "");
+  return sanitizeImportedVisualHtml(value).html;
 }
 
 function sanitizePublishedBuilderCss(value: string) {
-  return value.replace(/@import[^;]+;?/gi, "").replace(/expression\s*\([^)]*\)/gi, "").replace(/url\s*\(\s*["']?javascript:[^)]*\)/gi, "");
+  return sanitizeImportedVisualCss(value).css;
+}
+
+export async function getStudioVisualBuilderCommerceCatalogue(
+  storeId: number
+): Promise<VisualCommerceCatalogSnapshot> {
+  const [catalogue, currency] = await Promise.all([
+    getStudioOwnerExistingCatalogue(storeId),
+    getStoreCurrencyConfig(storeId),
+  ]);
+  const activeProducts = catalogue.products.filter(
+    product => product.status === "active"
+  );
+  const categorySlugById = new Map(
+    catalogue.categories.map(category => [category.id, category.slug])
+  );
+  const variantsMap = await getPublicOwnerProductVariantsForProducts(
+    activeProducts.map(product => product.id),
+    storeId
+  );
+  const originalPriceByProductId = new Map<number, number | null>();
+  const db = await getDb();
+  if (!db) {
+    for (const demoProduct of DEMO_PRODUCTS.filter(p => p.storeId === storeId)) {
+      originalPriceByProductId.set(
+        demoProduct.id,
+        typeof (demoProduct as { originalPrice?: unknown }).originalPrice === "number"
+          ? ((demoProduct as { originalPrice?: number }).originalPrice ?? null)
+          : null
+      );
+    }
+  } else if (activeProducts.length > 0) {
+    const priceRows = await db
+      .select({ id: products.id, originalPrice: products.originalPrice })
+      .from(products)
+      .where(eq(products.storeId, storeId));
+    for (const row of priceRows) {
+      originalPriceByProductId.set(row.id, row.originalPrice ?? null);
+    }
+  }
+
+  return {
+    storeId: catalogue.store.id,
+    storeName: catalogue.store.displayName,
+    currencyCode: currency.code,
+    categories: catalogue.categories.map(category => ({
+      id: category.id,
+      slug: category.slug,
+      name: category.name,
+      description: category.description ?? null,
+      imageUrl: category.imageUrl ?? null,
+    })),
+    products: activeProducts.map(product => {
+      const variants = (variantsMap.get(product.id) ?? []).map(variant => ({
+        id: variant.id,
+        label: variant.label,
+        priceAdjustmentCents: Number(variant.priceAdjustmentCents || 0),
+        stock: Number(variant.stock || 0),
+        imageUrl: variant.imageUrl ?? null,
+      }));
+      return {
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        description: product.description ?? null,
+        price: Number(product.price || 0),
+        compareAtPrice: originalPriceByProductId.get(product.id) ?? null,
+        stock: Number(product.stock || 0),
+        featured: Boolean(product.featured),
+        showNewBadge: Boolean(product.showNewBadge),
+        categoryId: product.categoryId ?? null,
+        categorySlug:
+          product.categoryId != null
+            ? categorySlugById.get(product.categoryId) ?? null
+            : null,
+        imageUrl: product.images[0] ?? null,
+        status: product.status,
+        variants,
+      };
+    }),
+  };
 }
 
 function publishedBuilderUrl(value: unknown) {
@@ -5341,12 +5422,18 @@ function getPublishedBuilderMetadata(project: Record<string, unknown>) {
   const page = pages.find(item => Boolean(item && typeof item === "object" && (item as Record<string, unknown>).id === activePageId)) || pages[0];
   const pageRecord = page && typeof page === "object" ? page as Record<string, unknown> : {};
   const settings = pageRecord.settings && typeof pageRecord.settings === "object" ? pageRecord.settings as Record<string, unknown> : {};
+  const fontUrls = Array.isArray(project.importedFontUrls)
+    ? project.importedFontUrls
+        .filter((item): item is string => typeof item === "string" && isAllowlistedVisualFontUrl(item))
+        .slice(0, 12)
+    : [];
   return {
     title: String(pageRecord.title || "Votre boutique").trim().slice(0, 120),
     description: String(settings.description || project.pageDescription || "").trim().slice(0, 320),
     language: /^[a-z]{2}(?:-[A-Z]{2})?$/.test(String(settings.language || "fr")) ? String(settings.language) : "fr",
     socialCoverUrl: publishedBuilderUrl(settings.socialCoverUrl),
     faviconUrl: publishedBuilderUrl(settings.faviconUrl),
+    fontUrls,
   };
 }
 
@@ -5974,7 +6061,12 @@ export async function publishStudioVisualBuilderProject(input: {
   publishedPages?: PublishedBuilderPage[];
   versionId?: string;
 }) {
-  assertNoSecretsInVisualProject(input.project);
+  assertNoSecretsInVisualProject({
+    project: input.project,
+    html: input.html,
+    css: input.css,
+    publishedPages: input.publishedPages,
+  });
   const state = resolveVisualProjectState(
     {
       ...input.project,
@@ -5996,6 +6088,41 @@ export async function publishStudioVisualBuilderProject(input: {
   if (!html || html.length > 3_000_000 || css.length > 1_000_000) {
     throw new Error("VISUAL_BUILDER_PUBLICATION_INVALID");
   }
+  const publishedPages = (input.publishedPages ?? [])
+    .map((page) => {
+      const sanitizedPageHtml = sanitizePublishedBuilderHtml(page.html).trim();
+      return {
+        ...page,
+        html: state.commerceEnabled
+          ? sanitizedPageHtml
+          : stripPublishedCatalogueMarkers(sanitizedPageHtml),
+        css: sanitizePublishedBuilderCss(page.css).trim(),
+      };
+    })
+    .filter((page) => page.html.trim() && page.slug.startsWith("/"));
+
+  if (state.commerceEnabled) {
+    const catalogueSnapshot = await getStudioVisualBuilderCommerceCatalogue(
+      input.storeId
+    );
+    const availableProductIds = catalogueSnapshot.products.map(p => p.id);
+    const availableCategorySlugs = catalogueSnapshot.categories.map(c => c.slug);
+    assertValidVisualCommerceForPublish(html, {
+      commerceEnabled: true,
+      hasStore: true,
+      availableProductIds,
+      availableCategorySlugs,
+    });
+    for (const page of publishedPages) {
+      assertValidVisualCommerceForPublish(page.html, {
+        commerceEnabled: true,
+        hasStore: true,
+        availableProductIds,
+        availableCategorySlugs,
+      });
+    }
+  }
+
   const publishedAt = new Date().toISOString();
   const previousPublishedRaw = await getStoreSettingValue(input.storeId, STUDIO_VISUAL_BUILDER_PUBLISHED_KEY);
   let previousHistory: Array<{ id: string; publishedAt: string; pageCount: number; versionId: string | null; mode: string; projectMode: string; commerceEnabled: boolean }> = [];
@@ -6007,14 +6134,6 @@ export async function publishStudioVisualBuilderProject(input: {
       previousHistory = [];
     }
   }
-  const publishedPages = (input.publishedPages ?? [])
-    .map((page) => ({
-      ...page,
-      html: state.commerceEnabled
-        ? page.html
-        : stripPublishedCatalogueMarkers(page.html),
-    }))
-    .filter((page) => page.html.trim() && page.slug.startsWith("/"));
   const publicationHistory = [{ id: randomUUID(), publishedAt, pageCount: publishedPages.length || 1, versionId: input.versionId ?? null, mode: input.mode, projectMode: state.projectMode, commerceEnabled: state.commerceEnabled }, ...previousHistory];
   await setStoreSettingValue(
     input.storeId,

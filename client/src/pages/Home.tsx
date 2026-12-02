@@ -21,6 +21,7 @@ import { getLocalizedCategoryPresentation } from "@/lib/categoryPresentation";
 import { isProductVisibleForStorefront } from "@shared/storefrontProductVisibility";
 import { getLimitedStorefrontCopy } from "@/lib/limitedStorefrontCopy";
 import { useLocation } from "wouter";
+import { PublishedVisualCommerceFrame, type PublishedVisualBuilderData } from "@/components/PublishedVisualCommerceFrame";
 
 const optimizedBuiltInImageUrls: Record<string, string> = {
   "/assets/home-lifestyle-top.jpg": "/assets/home-lifestyle-top.webp",
@@ -41,22 +42,8 @@ const responsiveHomeImageSources: Record<string, string> = {
   "/assets/category-auto.webp": "/assets/category-auto-sm.webp 480w, /assets/category-auto.webp 960w",
 };
 
-function escapePublishedMeta(value: unknown) {
-  return String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character] || character));
-}
-
-function safePublishedMetaUrl(value: unknown) {
-  const url = String(value ?? "").trim();
-  return /^https:\/\//i.test(url) || /^\/(?!\/)/.test(url) ? url : "";
-}
-
-export function PublishedBuilderFrame({ data }: { data: { html: string; css: string; metadata?: { title?: string; description?: string; language?: string; socialCoverUrl?: string; faviconUrl?: string } } }) {
-  const metadata = data.metadata || { title: "Votre boutique", description: "", language: "fr", socialCoverUrl: "", faviconUrl: "" };
-  const socialCoverUrl = safePublishedMetaUrl(metadata.socialCoverUrl);
-  const faviconUrl = safePublishedMetaUrl(metadata.faviconUrl);
-  const metaTags = `${metadata.description ? `<meta name="description" content="${escapePublishedMeta(metadata.description)}">` : ""}${socialCoverUrl ? `<meta property="og:image" content="${escapePublishedMeta(socialCoverUrl)}"><meta name="twitter:card" content="summary_large_image">` : ""}${faviconUrl ? `<link rel="icon" href="${escapePublishedMeta(faviconUrl)}">` : ""}`;
-  const publishedDocument = `<!doctype html><html lang="${escapePublishedMeta(metadata.language || "fr")}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapePublishedMeta(metadata.title || "Votre boutique")}</title>${metaTags}<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:system-ui,sans-serif}img,video{max-width:100%;height:auto}a{color:inherit}</style><style>${data.css}</style></head><body>${data.html}</body></html>`;
-  return <iframe title={metadata.title || "Vitrine publiée"} srcDoc={publishedDocument} sandbox="allow-same-origin" className="min-h-screen w-full border-0" />;
+export function PublishedBuilderFrame({ data }: { data: PublishedVisualBuilderData }) {
+  return <PublishedVisualCommerceFrame data={data} />;
 }
 
 export function PublishedBuilderPage() {
@@ -288,7 +275,7 @@ export default function Home() {
 
   if (publishedBuilderQuery.data) {
     const metadata = publishedBuilderQuery.data.metadata || { title: "Votre boutique", description: "", language: "fr", socialCoverUrl: "", faviconUrl: "" };
-    return <PublishedBuilderFrame data={{ html: publishedBuilderQuery.data.html, css: publishedBuilderQuery.data.css, metadata }} />;
+    return <PublishedBuilderFrame data={{ html: publishedBuilderQuery.data.html, css: publishedBuilderQuery.data.css, commerceEnabled: publishedBuilderQuery.data.commerceEnabled, metadata }} />;
   }
 
   // Le statut « limited » bloque le commerce, pas le design. Une boutique

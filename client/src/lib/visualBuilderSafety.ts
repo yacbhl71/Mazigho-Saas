@@ -9,7 +9,14 @@ export function sanitizeBuilderAlt(value: string) {
 }
 
 export function isDynamicCatalogueAttributes(attributes: Record<string, unknown> | null | undefined) {
-  return attributes?.["data-mazigho-dynamic"] === "catalogue";
+  if (!attributes) return false;
+  if (attributes["data-mazigho-dynamic"] === "catalogue") return true;
+  return Boolean(
+    (typeof attributes["data-mazigho-zone"] === "string" && attributes["data-mazigho-zone"].trim()) ||
+    (typeof attributes["data-mazigho-component"] === "string" && attributes["data-mazigho-component"].trim()) ||
+    (typeof attributes["data-mazigho-field"] === "string" && attributes["data-mazigho-field"].trim()) ||
+    (typeof attributes["data-mazigho-action"] === "string" && attributes["data-mazigho-action"].trim())
+  );
 }
 
 export type VisualBuilderAccessibilityLevel = "Bloquant" | "À corriger" | "Conseil";
