@@ -1,10 +1,17 @@
 /**
  * Constructeur de Sites Internet Indépendant — Noyau fonctionnel & Bibliothèques isolées
  *
- * Ce module est 100 % indépendant de Studio MAZIGHO et du moteur e-commerce.
- * Il ne contient ni catalogue produit, ni panier, ni checkout, ni paiement, ni stock,
- * ni commande, ni dépendance à un storeId.
+ * Ce module est 100 % indépendant de Studio MAZIGHO et de ses données métier.
+ * Il contient uniquement des structures visuelles commerce/services hydratables, sans
+ * catalogue réel, panier exécuté, checkout, paiement, stock, commande ou storeId.
  */
+
+import { INDEPENDENT_COMMERCE_BLOCKS, INDEPENDENT_COMMERCE_CSS } from "./independentCommerceBlocks";
+import { SHARED_INTERACTIVE_BLOCKS, SHARED_INTERACTIVE_CSS, type InteractiveBlockTrait } from "./interactiveBlocks";
+
+export { INDEPENDENT_COMMERCE_BLOCKS, INDEPENDENT_COMMERCE_CSS };
+export const INDEPENDENT_INTERACTIVE_CSS = SHARED_INTERACTIVE_CSS;
+export const INDEPENDENT_INTERACTIVE_BLOCKS = SHARED_INTERACTIVE_BLOCKS;
 
 export type IndependentSiteType =
   | "vitrine"
@@ -1401,18 +1408,21 @@ export interface IndependentBuilderBlock {
   id: string;
   label: string;
   category:
+    | "Code"
     | "Navigation & Structure"
     | "Hero & Bannières"
     | "Textes & Actions"
     | "Images & Médias"
     | "Cartes & Grilles"
     | "Confiance & Contenu"
-    | "Contact & Décoration";
+    | "Contact & Décoration"
+    | "Boutique"
+    | "Services & Numérique";
   description: string;
   content: string;
 }
 
-export const INDEPENDENT_BUILDER_BLOCKS: ReadonlyArray<IndependentBuilderBlock> = [
+const INDEPENDENT_EDITORIAL_BLOCKS: ReadonlyArray<IndependentBuilderBlock> = [
   {
     id: "site-header-configurable",
     label: "Header configurable + menu",
@@ -1713,7 +1723,19 @@ export const INDEPENDENT_BUILDER_BLOCKS: ReadonlyArray<IndependentBuilderBlock> 
     description: "Bloc informatif de soutien associatif avec coordonnées bancaires ou CCP éditables, sans module marchand.",
     content: `<section data-site-block="adhesion-dons" style="padding:56px 28px;background:#ffffff;color:#172033"><div style="max-width:1040px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;align-items:stretch"><div style="padding:30px;background:#172033;color:#ffffff;border-radius:18px"><p style="margin:0;color:#f5b98f;font-size:13px;font-weight:700">Soutien &amp; Adhésion</p><h2 style="font-size:30px;margin:10px 0 14px;color:#ffffff">Soutenir la vie de l’association</h2><p style="margin:0 0 20px;color:#d6dce6;font-size:15px;line-height:1.65">Les cotisations et contributions volontaires financent exclusivement les salles de rencontre, l’entretien du matériel partagé et la préservation des archives familiales.</p><a href="/contact" style="display:inline-block;padding:12px 20px;background:#f5b98f;color:#172033;border-radius:8px;text-decoration:none;font-weight:800;font-size:14px">Demander un bulletin d’adhésion</a></div><div style="padding:30px;background:#faf8f5;border:1px solid #e6dfd5;border-radius:18px"><h3 style="margin:0 0 14px;font-size:20px;color:#172033">Coordonnées de virement (à personnaliser)</h3><div style="display:grid;gap:12px;font-size:14px;color:#334155"><div style="padding:12px 14px;background:#ffffff;border-radius:10px;border:1px solid #e6dfd5"><strong style="display:block;font-size:12px;color:#64748b;margin-bottom:4px">Titulaire du compte</strong><span>Association Familiale · Nom à renseigner</span></div><div style="padding:12px 14px;background:#ffffff;border-radius:10px;border:1px solid #e6dfd5"><strong style="display:block;font-size:12px;color:#64748b;margin-bottom:4px">IBAN / Compte bancaire</strong><span style="font-family:monospace">CH00 0000 0000 0000 0000 0</span></div><div style="padding:12px 14px;background:#ffffff;border-radius:10px;border:1px solid #e6dfd5"><strong style="display:block;font-size:12px;color:#64748b;margin-bottom:4px">CCP / Référence de motif</strong><span>Cotisation annuelle + Prénom et Nom</span></div></div><p style="margin:14px 0 0;font-size:12px;color:#64748b;line-height:1.5">Section purement informative : aucun encaissement automatique n’est effectué sur ce site.</p></div></div></section>`,
   },
+  {
+    id: "independent-custom-code",
+    label: "Code personnalisé HTML",
+    category: "Code",
+    description: "Zone neutre pour ajouter du HTML/CSS personnalisé, sans script, secret ni donnée métier.",
+    content: `<section data-site-custom-code="true" style="box-sizing:border-box;max-width:100%;padding:28px 24px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:12px;overflow-wrap:anywhere"><div data-site-custom-code-slot="true" style="max-width:100%"><p style="margin:0 0 8px;color:#334155;font-size:14px;font-weight:700">Zone de code personnalisé</p><p style="margin:0;color:#64748b;font-size:13px;line-height:1.6">Sélectionnez cette zone, puis modifiez son HTML/CSS avec les outils du constructeur. Les scripts, accès sensibles et données métier restent interdits.</p></div></section>`,
+  },
 ] as const;
+
+export const INDEPENDENT_BUILDER_BLOCKS: ReadonlyArray<IndependentBuilderBlock> = [
+  ...INDEPENDENT_EDITORIAL_BLOCKS,
+  ...INDEPENDENT_COMMERCE_BLOCKS,
+];
 
 // ---------------------------------------------------------------------------
 // 4. Modules Fonctionnels Réutilisables (8 Modules sans e-commerce)
@@ -1722,12 +1744,21 @@ export const INDEPENDENT_BUILDER_BLOCKS: ReadonlyArray<IndependentBuilderBlock> 
 export interface IndependentBuilderModule {
   id: string;
   label: string;
-  category: "Vie Associative & Familiale" | "Interactions & Médias" | "Information & Services";
+  category:
+    | "Vie Associative & Familiale"
+    | "Interactions & Médias"
+    | "Information & Services"
+    | "Modules · Information & Services"
+    | "Modules · Interactions & Médias"
+    | "Contact & Décoration"
+    | "Navigation & Structure";
   description: string;
   html: string;
+  script?: string;
+  traits?: ReadonlyArray<InteractiveBlockTrait>;
 }
 
-export const INDEPENDENT_BUILDER_MODULES: ReadonlyArray<IndependentBuilderModule> = [
+const INDEPENDENT_LEGACY_MODULES: ReadonlyArray<IndependentBuilderModule> = [
   {
     id: "module-events-calendar",
     label: "Module — Événements & Calendrier",
@@ -1785,6 +1816,19 @@ export const INDEPENDENT_BUILDER_MODULES: ReadonlyArray<IndependentBuilderModule
     html: `<section data-site-module="contact-location" style="padding:52px 28px;background:#172033;color:#ffffff"><div style="max-width:1040px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px"><div style="padding:22px;background:rgba(255,255,255,.07);border-radius:14px"><h3 style="margin:0 0 8px;color:#f5b98f">Siège & Réunions</h3><p style="margin:0;color:#e6ebf2;font-size:14px;line-height:1.6">Maison des Associations · Salle polyvalente sur convocation.</p></div><div style="padding:22px;background:rgba(255,255,255,.07);border-radius:14px"><h3 style="margin:0 0 8px;color:#f5b98f">Permanence téléphonique</h3><p style="margin:0;color:#e6ebf2;font-size:14px;line-height:1.6">Chaque samedi de 10h00 à 12h30 auprès du secrétariat.</p></div><div style="padding:22px;background:rgba(255,255,255,.07);border-radius:14px"><h3 style="margin:0 0 8px;color:#f5b98f">Courriel officiel</h3><p style="margin:0;color:#e6ebf2;font-size:14px;line-height:1.6">contact@association-ath-vahloul.org</p></div></div></section>`,
   },
 ] as const;
+
+export const INDEPENDENT_BUILDER_MODULES: ReadonlyArray<IndependentBuilderModule> = [
+  ...INDEPENDENT_LEGACY_MODULES,
+  ...SHARED_INTERACTIVE_BLOCKS.map((block) => ({
+    id: block.id,
+    label: block.label,
+    category: block.category,
+    description: block.description,
+    html: block.html,
+    script: block.script,
+    traits: block.traits,
+  })),
+];
 
 // ---------------------------------------------------------------------------
 // 5. Socles de Pages (9 Structures de page complètes prêtes à personnaliser)
@@ -3034,6 +3078,7 @@ athVahloulTemplate.pages.forEach((page) => {
 // ---------------------------------------------------------------------------
 
 export const INDEPENDENT_BLOCK_CATEGORIES: ReadonlyArray<IndependentBuilderBlock["category"]> = [
+  "Code",
   "Navigation & Structure",
   "Hero & Bannières",
   "Textes & Actions",
@@ -3041,12 +3086,18 @@ export const INDEPENDENT_BLOCK_CATEGORIES: ReadonlyArray<IndependentBuilderBlock
   "Cartes & Grilles",
   "Confiance & Contenu",
   "Contact & Décoration",
+  "Boutique",
+  "Services & Numérique",
 ] as const;
 
 export const INDEPENDENT_MODULE_CATEGORIES: ReadonlyArray<IndependentBuilderModule["category"]> = [
   "Vie Associative & Familiale",
   "Interactions & Médias",
   "Information & Services",
+  "Modules · Information & Services",
+  "Modules · Interactions & Médias",
+  "Contact & Décoration",
+  "Navigation & Structure",
 ] as const;
 
 function normalizeSearchQuery(raw?: string | null): string {

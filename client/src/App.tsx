@@ -359,7 +359,7 @@ function BrowserTitle() {
       "/livraison-retours": "Livraison et retours | MAZIGHO",
     };
 
-	    const studioTitle = pathname === "/admin/studio/production" ? "MAZIGHO Studio | Tableau de production" : pathname === "/admin/studio/sante" ? "MAZIGHO Studio | Santé du système" : pathname === "/admin/studio/facturation" ? "MAZIGHO Studio | Abonnements et factures" : pathname === "/admin/studio/assistance" ? "MAZIGHO Studio | Assistance boutiques" : pathname === "/admin/studio/domaines" ? "MAZIGHO Studio | Domaines personnalisés" : pathname === "/admin/studio/themes" ? "MAZIGHO Studio | Thèmes de boutiques" : pathname === "/admin/studio/constructeur-visuel" ? "MAZIGHO Studio | Constructeur visuel" : pathname === "/admin/studio/creer-image" ? "MAZIGHO Studio | Atelier d’images" : pathname === "/admin/studio/copier-boutique" ? "MAZIGHO Studio | Copier une boutique" : pathname.startsWith("/admin/studio/gestion-boutique/") ? "MAZIGHO Studio | Gestion de boutique" : pathname.startsWith("/admin/studio/contenu-public/") ? "MAZIGHO Studio | Contenu storefront" : pathname.startsWith("/admin/studio/catalogue-existant/") ? "MAZIGHO Studio | Catalogue existant" : pathname.startsWith("/admin/studio/publication-catalogue/") ? "MAZIGHO Studio | Publication catalogue" : pathname.startsWith("/admin/studio/revue-passage/") ? "MAZIGHO Studio | Revue de passage" : pathname.startsWith("/admin/studio/revue-etancheite/") ? "MAZIGHO Studio | Revue d’étanchéité" : pathname.startsWith("/admin/studio/prevol-commercial/") ? "MAZIGHO Studio | Revue commerciale" : pathname.startsWith("/admin/studio/panier-simulation/") ? "MAZIGHO Studio | Panier simulé" : pathname.startsWith("/admin/studio/stock-fournisseurs/") ? "MAZIGHO Studio | Stock et fournisseur" : pathname.startsWith("/admin/studio/produits/") ? "MAZIGHO Studio | Fiches produits" : pathname.startsWith("/admin/studio/collections/") ? "MAZIGHO Studio | Collections de boutique" : pathname.startsWith("/admin/studio/lancement/") ? "MAZIGHO Studio | Centre de lancement" : pathname.startsWith("/admin/studio/page-preview/") ? "MAZIGHO Studio | Aperçu complet" : pathname.startsWith("/admin/studio/navigation/") ? "MAZIGHO Studio | Navigation de boutique" : pathname.startsWith("/admin/studio/checklist/") ? "MAZIGHO Studio | Checklist de préparation" : pathname.startsWith("/admin/studio/pages/") ? "MAZIGHO Studio | Éditeur de pages" : pathname.startsWith("/admin/studio/constructeur/") ? "MAZIGHO Studio | Créateur de boutique" : pathname.startsWith("/admin/studio/espace-proprietaire/") ? "MAZIGHO Studio | Aperçu panneau propriétaire" : pathname.startsWith("/admin/studio/apercu/") ? "MAZIGHO Studio | Aperçu privé" : undefined;
+	    const studioTitle = pathname === "/admin/studio/production" ? "MAZIGHO Studio | Tableau de production" : pathname === "/admin/studio/sante" ? "MAZIGHO Studio | Santé du système" : pathname === "/admin/studio/facturation" ? "MAZIGHO Studio | Abonnements et factures" : pathname === "/admin/studio/assistance" ? "MAZIGHO Studio | Assistance boutiques" : pathname === "/admin/studio/domaines" ? "MAZIGHO Studio | Domaines personnalisés" : pathname === "/admin/studio/themes" ? "MAZIGHO Studio | Thèmes de boutiques" : pathname === "/admin/studio/constructeur-visuel" || pathname === "/admin/studio/visual-builder" ? "MAZIGHO Studio | Constructeur visuel" : pathname === "/admin/studio/creer-image" ? "MAZIGHO Studio | Atelier d’images" : pathname === "/admin/studio/copier-boutique" ? "MAZIGHO Studio | Copier une boutique" : pathname.startsWith("/admin/studio/gestion-boutique/") ? "MAZIGHO Studio | Gestion de boutique" : pathname.startsWith("/admin/studio/contenu-public/") ? "MAZIGHO Studio | Contenu storefront" : pathname.startsWith("/admin/studio/catalogue-existant/") ? "MAZIGHO Studio | Catalogue existant" : pathname.startsWith("/admin/studio/publication-catalogue/") ? "MAZIGHO Studio | Publication catalogue" : pathname.startsWith("/admin/studio/revue-passage/") ? "MAZIGHO Studio | Revue de passage" : pathname.startsWith("/admin/studio/revue-etancheite/") ? "MAZIGHO Studio | Revue d’étanchéité" : pathname.startsWith("/admin/studio/prevol-commercial/") ? "MAZIGHO Studio | Revue commerciale" : pathname.startsWith("/admin/studio/panier-simulation/") ? "MAZIGHO Studio | Panier simulé" : pathname.startsWith("/admin/studio/stock-fournisseurs/") ? "MAZIGHO Studio | Stock et fournisseur" : pathname.startsWith("/admin/studio/produits/") ? "MAZIGHO Studio | Fiches produits" : pathname.startsWith("/admin/studio/collections/") ? "MAZIGHO Studio | Collections de boutique" : pathname.startsWith("/admin/studio/lancement/") ? "MAZIGHO Studio | Centre de lancement" : pathname.startsWith("/admin/studio/page-preview/") ? "MAZIGHO Studio | Aperçu complet" : pathname.startsWith("/admin/studio/navigation/") ? "MAZIGHO Studio | Navigation de boutique" : pathname.startsWith("/admin/studio/checklist/") ? "MAZIGHO Studio | Checklist de préparation" : pathname.startsWith("/admin/studio/pages/") ? "MAZIGHO Studio | Éditeur de pages" : pathname.startsWith("/admin/studio/constructeur/") ? "MAZIGHO Studio | Créateur de boutique" : pathname.startsWith("/admin/studio/espace-proprietaire/") ? "MAZIGHO Studio | Aperçu panneau propriétaire" : pathname.startsWith("/admin/studio/apercu/") ? "MAZIGHO Studio | Aperçu privé" : undefined;
     if (studioTitle || pathname === "/admin" || pathname.startsWith("/admin/")) {
       document.title = studioTitle || adminTitles[pathname] || "MAZIGHO Admin";
       return;
@@ -451,6 +451,7 @@ function Router() {
   const path = location.split("?")[0];
   const currentHostname = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
   const isStudioHost = currentHostname === "studio.mazigho.com" || currentHostname === "studio.mazigho.ch";
+  const isIndependentBuilderHost = currentHostname === "builder.mazigho.com" || currentHostname === "builder.mazigho.ch";
   const isSaasLandingHost = currentHostname === "pro.mazigho.com" || currentHostname === "pro.mazigho.ch";
   const isPrimaryMazighoHost = currentHostname === "mazigho.ch" || currentHostname === "www.mazigho.ch";
   const isIndependentSitesHost = currentHostname.includes("mazigho-independent-sites");
@@ -462,6 +463,7 @@ function Router() {
     path.startsWith("/constructeur-sites/") ||
     path.startsWith("/sites/") ||
     isIndependentSitesHost ||
+    isIndependentBuilderHost ||
     isSaasLandingHost;
   const isPrivateSetupOwnerPanel = typeof window !== "undefined" && isPrivateSetupOwnerPanelPath(path, window.location.search);
   const STAFF_ROLES = ["admin", "catalog_editor", "order_operator", "support_agent"];
@@ -492,6 +494,9 @@ function Router() {
   }
   if (isStudioHost && path.startsWith("/admin/") && !path.startsWith("/admin/studio")) {
     return <Redirect to="/admin/studio" replace />;
+  }
+  if (isIndependentBuilderHost && (path === "/" || path === "/admin")) {
+    return <Redirect to="/constructeur-sites" replace />;
   }
   if (isPrimaryMazighoHost && path.startsWith("/admin/studio")) {
     return <ExternalLocationRedirect href={`https://studio.mazigho.com${location}`} />;
@@ -630,8 +635,9 @@ function Router() {
         <Route path={"/admin/studio/custom-domains"} component={AdminStudioCustomDomains} />
         <Route path={"/admin/studio/integrations"} component={AdminStudioIntegrationRequests} />
         <Route path={"/admin/studio/integration-requests"} component={AdminStudioIntegrationRequests} />
-        <Route path={"/admin/studio/themes"} component={AdminStudioThemes} />
-        <Route path={"/admin/studio/constructeur-visuel"} component={AdminStudioVisualBuilder} />
+	        <Route path={"/admin/studio/themes"} component={AdminStudioThemes} />
+	        <Route path={"/admin/studio/constructeur-visuel"} component={AdminStudioVisualBuilder} />
+	        <Route path={"/admin/studio/visual-builder"} component={AdminStudioVisualBuilder} />
         <Route path={"/admin/studio/identite"} component={AdminStudioBranding} />
         <Route path={"/admin/studio/branding"} component={AdminStudioBranding} />
         <Route path={"/admin/studio/landings"} component={AdminStudioLandingContent} />

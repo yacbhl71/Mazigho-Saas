@@ -250,10 +250,14 @@ export function evaluateVisualProjectCapabilities(
 export const COMMERCE_BUILDER_BLOCK_IDS = new Set<string>([
   "mazigho-products",
   "mazigho-category-grid",
+  "mazigho-services-booking",
+  "mazigho-services-menu",
+  "mazigho-digital-asset-card",
+  "mazigho-customer-portal",
 ]);
 
 export function isCommerceBuilderBlock(block: { id: string; category?: string }): boolean {
-  return COMMERCE_BUILDER_BLOCK_IDS.has(block.id) || Boolean(block.category?.includes("Catalogue"));
+  return COMMERCE_BUILDER_BLOCK_IDS.has(block.id) || Boolean(block.category?.includes("Catalogue") || block.category?.includes("Boutique") || block.category?.includes("Services & Numérique"));
 }
 
 export function filterBuilderBlocksForProjectMode<
@@ -511,13 +515,18 @@ export function assertNoSecretsInVisualProject(payload: unknown): void {
 }
 
 /**
- * Strips dynamic store catalogue placeholder sections when a hybrid project is saved/published
- * with commerceEnabled === false so it never renders a fake or unauthorized catalogue.
+ * Strips dynamic store catalogue placeholder sections and data-mazigho commerce
+ * binding attributes when a project is saved/published with commerceEnabled === false,
+ * keeping purely visual HTML/CSS intact without exposing fake or unauthorized commerce.
  */
 export function stripPublishedCatalogueMarkers(html: string): string {
   if (!html) return "";
-  return html.replace(
+  const withoutLegacyCatalogue = html.replace(
     /<section\b[^>]*\bdata-mazigho-dynamic=["']catalogue["'][^>]*>[\s\S]*?<\/section>/gi,
+    ""
+  );
+  return withoutLegacyCatalogue.replace(
+    /\s+data-mazigho-(?:zone|component|field|action|product-source|product-id|category|limit|variant-required|binding-protected|store-bound|dynamic|catalogue-kind|store-id)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi,
     ""
   );
 }

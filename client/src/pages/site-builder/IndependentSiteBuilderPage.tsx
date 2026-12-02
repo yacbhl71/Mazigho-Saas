@@ -18,6 +18,8 @@ import {
   INDEPENDENT_PAGE_SOCLES,
   INDEPENDENT_PROJECT_MODE_OPTIONS,
   INDEPENDENT_RESPONSIVE_BASE_CSS,
+  INDEPENDENT_COMMERCE_CSS,
+  INDEPENDENT_INTERACTIVE_CSS,
   INDEPENDENT_SITE_CLIENT_DELIVERY_GUIDE,
   INDEPENDENT_SITE_ROLE_PRESENTATIONS,
   INDEPENDENT_SITE_TEMPLATES,
@@ -69,6 +71,7 @@ import {
   updateImageAltInPageHtml,
   validateAndSanitizeIndependentSiteImport,
   verifyIndependentInternalLinks,
+  type IndependentBuilderBlock,
   type IndependentBuilderLibraryTab,
   type IndependentBuilderLocalSafetySnapshot,
   type IndependentImageTransforms,
@@ -126,6 +129,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Star,
   Tablet,
   Trash2,
   Undo2,
@@ -138,6 +142,102 @@ import {
   type TrainingModalMode,
 } from "@/components/site-guides/SiteTrainingModal";
 import { buildClientPreviewSrcDoc } from "./clientAdminHelpers";
+import { BuilderConnectionStatusPanel } from "@/components/builder/BuilderConnectionStatusPanel";
+
+const INDEPENDENT_BLOCK_PALETTE: Record<
+  string,
+  { surface: string; border: string; text: string; active: string }
+> = {
+  Code: { surface: "#f1e8ff", border: "#c4a5f5", text: "#6d28d9", active: "#7c3aed" },
+  "Navigation & Structure": { surface: "#e2f8f5", border: "#8bd8cf", text: "#0f766e", active: "#0f9f93" },
+  "Hero & Bannières": { surface: "#fff3d6", border: "#f3cc72", text: "#a16207", active: "#d69b16" },
+  "Textes & Actions": { surface: "#e5f2ff", border: "#9bc7f2", text: "#2563a8", active: "#3b82c4" },
+  "Images & Médias": { surface: "#fff3d6", border: "#f3cc72", text: "#a16207", active: "#d69b16" },
+  "Cartes & Grilles": { surface: "#f7e8f1", border: "#e4a8c5", text: "#a63d70", active: "#c05286" },
+  "Confiance & Contenu": { surface: "#e5f2ff", border: "#9bc7f2", text: "#2563a8", active: "#3b82c4" },
+  "Contact & Décoration": { surface: "#f1e8ff", border: "#c4a5f5", text: "#6d28d9", active: "#7c3aed" },
+  Boutique: { surface: "#fff0f5", border: "#efb5c8", text: "#a2184d", active: "#e51d61" },
+  "Services & Numérique": { surface: "#e5f2ff", border: "#9bc7f2", text: "#2563a8", active: "#3b82c4" },
+};
+
+const INDEPENDENT_MODULE_PALETTE = [
+  { surface: "#e5f2ff", border: "#9bc7f2", text: "#2563a8", active: "#3b82c4" },
+  { surface: "#e4fbf7", border: "#9bded5", text: "#0b716a", active: "#10b9a8" },
+  { surface: "#fff0f5", border: "#efb5c8", text: "#a2184d", active: "#e51d61" },
+  { surface: "#f1e8ff", border: "#c4a5f5", text: "#6d28d9", active: "#7c3aed" },
+  { surface: "#fff3d6", border: "#f3cc72", text: "#a16207", active: "#d69b16" },
+];
+
+const INDEPENDENT_WORKSPACE_PALETTE = {
+  organisation: { surface: "#e5f6ff", border: "#9ed8ef", text: "#0f617d", dot: "#16a8dc" },
+  creation: { surface: "#f2e8ff", border: "#cdb2f4", text: "#6330a0", dot: "#803be8" },
+  media: { surface: "#fff6da", border: "#f2d47c", text: "#8a5b05", dot: "#f2b600" },
+  structure: { surface: "#e4fbf7", border: "#9bded5", text: "#0b716a", dot: "#10b9a8" },
+  review: { surface: "#fff0f4", border: "#f0b4c6", text: "#a3134a", dot: "#e91e63" },
+};
+
+const INDEPENDENT_TAB_PALETTE: Record<
+  IndependentBuilderLibraryTab,
+  { surface: string; border: string; text: string; active: string }
+> = {
+  pages: { surface: "#e8f7ff", border: "#a8d9ed", text: "#145b78", active: "#18a9d8" },
+  blocs: { surface: "#f1e5ff", border: "#c7a4f3", text: "#6731a2", active: "#7c20e8" },
+  medias: { surface: "#fff6dc", border: "#f2d47c", text: "#855707", active: "#edb313" },
+  calques: { surface: "#e3fbf6", border: "#9bded5", text: "#0d7069", active: "#15b7a6" },
+  modules: { surface: "#fff0f5", border: "#efb5c8", text: "#a2184d", active: "#e51d61" },
+  socles: { surface: "#e3fbf6", border: "#9bded5", text: "#0d7069", active: "#15b7a6" },
+  modeles: { surface: "#f1e5ff", border: "#c7a4f3", text: "#6731a2", active: "#7c20e8" },
+};
+
+let independentBlockPaletteObserver: MutationObserver | null = null;
+
+function getIndependentBlockPalette(category: IndependentBuilderBlock["category"]) {
+  return INDEPENDENT_BLOCK_PALETTE[category] ?? INDEPENDENT_BLOCK_PALETTE["Textes & Actions"];
+}
+
+function decorateIndependentGrapesjsBlockManager(root: ParentNode = document) {
+  const styleId = "independent-grapesjs-block-palette";
+  if (!document.getElementById(styleId)) {
+    const style = document.createElement("style");
+    style.id = styleId;
+    style.textContent = `
+      .gjs-block-category[data-mz-palette-category] { border: 1px solid var(--mz-block-border); border-radius: 10px; margin: 6px 4px; overflow: hidden; background: var(--mz-block-surface); }
+      .gjs-block-category[data-mz-palette-category] > .gjs-title { background: var(--mz-block-active); color: #fff; font-weight: 800; letter-spacing: .01em; }
+      .gjs-block-category[data-mz-palette-category] .gjs-blocks { padding: 7px; background: var(--mz-block-surface); }
+      .gjs-block-category[data-mz-palette-category] .gjs-block { border-color: var(--mz-block-border); background: rgba(255,255,255,.86); color: var(--mz-block-text); box-shadow: none; }
+      .gjs-block-category[data-mz-palette-category] .gjs-block:hover { border-color: var(--mz-block-active); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mz-block-active) 20%, transparent); }
+    `;
+    document.head.appendChild(style);
+  }
+
+  root.querySelectorAll<HTMLElement>(".gjs-block-category").forEach((categoryElement) => {
+    const title = categoryElement.querySelector<HTMLElement>(":scope > .gjs-title");
+    const label = title?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    const match = Object.keys(INDEPENDENT_BLOCK_PALETTE).find((category) =>
+      label.includes(category)
+    );
+    const moduleMatch = label.startsWith("Modules ·");
+    if (!match && !moduleMatch) return;
+    const palette = match
+      ? getIndependentBlockPalette(match as IndependentBuilderBlock["category"])
+      : INDEPENDENT_MODULE_PALETTE[
+          Math.max(0, label.split("").reduce((hash, char) => hash + char.charCodeAt(0), 0)) %
+            INDEPENDENT_MODULE_PALETTE.length
+        ];
+    categoryElement.dataset.mzPaletteCategory = match ?? "module";
+    categoryElement.style.setProperty("--mz-block-surface", palette.surface);
+    categoryElement.style.setProperty("--mz-block-border", palette.border);
+    categoryElement.style.setProperty("--mz-block-text", palette.text);
+    categoryElement.style.setProperty("--mz-block-active", palette.active);
+  });
+
+  if (!independentBlockPaletteObserver && document.body) {
+    independentBlockPaletteObserver = new MutationObserver(() => {
+      decorateIndependentGrapesjsBlockManager(document);
+    });
+    independentBlockPaletteObserver.observe(document.body, { childList: true, subtree: true });
+  }
+}
 
 interface LayerSummaryItem {
   id: string;
@@ -156,6 +256,25 @@ interface PendingConfirmAction {
 }
 
 type InspectorTabId = "seo" | "qualite" | "publication" | "versions" | "access";
+
+/**
+ * Garde les noms du site dans le projet et le contenu, mais standardise les
+ * libellés de navigation du constructeur pour ATH, 143.ch et les futurs thèmes.
+ */
+function getBuilderPageLabel(title: string | undefined, siteTitle: string | undefined): string {
+  const value = (title || "Page").trim();
+  const project = (siteTitle || "").trim();
+  for (const separator of [" — ", " | "]) {
+    if (project && value.endsWith(`${separator}${project}`)) {
+      return value.slice(0, -(`${separator}${project}`).length).trim() || "Page";
+    }
+  }
+  return value;
+}
+
+function getBuilderTemplateLabel(name: string): string {
+  return /ath\s*vahloul/i.test(name) ? "Modèle associatif de démonstration" : name;
+}
 
 const LIBRARY_TAB_META: Record<
   IndependentBuilderLibraryTab,
@@ -302,10 +421,42 @@ export default function IndependentSiteBuilderPage() {
   // Navigation dans la bibliothèque (7 espaces) + Recherche & Filtres par catégorie
   const [activeLibraryTab, setActiveLibraryTab] = useState<IndependentBuilderLibraryTab>("pages");
   const [librarySearch, setLibrarySearch] = useState("");
+  const [favoriteLibraryItems, setFavoriteLibraryItems] = useState<string[]>([]);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [previewedLibraryBlockId, setPreviewedLibraryBlockId] = useState<string | null>(null);
   const [blockCategoryFilter, setBlockCategoryFilter] = useState<string>("all");
   const [moduleCategoryFilter, setModuleCategoryFilter] = useState<string>("all");
   const [socleTypeFilter, setSocleTypeFilter] = useState<IndependentSiteType | "all">("all");
   const [templateTypeFilter, setTemplateTypeFilter] = useState<IndependentSiteType | "all">("all");
+
+  useEffect(() => {
+    if (typeof window === "undefined" || selectedSiteId === null) {
+      setFavoriteLibraryItems([]);
+      return;
+    }
+    try {
+      const raw = window.localStorage.getItem(`mazigho-builder-favorites:${selectedSiteId}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setFavoriteLibraryItems(Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : []);
+    } catch {
+      setFavoriteLibraryItems([]);
+    }
+  }, [selectedSiteId]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || selectedSiteId === null) return;
+    try {
+      window.localStorage.setItem(`mazigho-builder-favorites:${selectedSiteId}`, JSON.stringify(favoriteLibraryItems));
+    } catch {
+      // Le navigateur peut refuser le stockage local ; les favoris restent alors temporaires.
+    }
+  }, [favoriteLibraryItems, selectedSiteId]);
+
+  function toggleLibraryFavorite(id: string) {
+    setFavoriteLibraryItems((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  }
 
   // Panneau de droite : Réglages & SEO | Publication & Domaine | Versions & Historique
   const [activeInspectorTab, setActiveInspectorTab] = useState<InspectorTabId>("seo");
@@ -510,8 +661,8 @@ export default function IndependentSiteBuilderPage() {
       filterIndependentBlocks({
         search: librarySearch,
         category: blockCategoryFilter as any,
-      }),
-    [librarySearch, blockCategoryFilter]
+      }).filter((block) => !favoritesOnly || favoriteLibraryItems.includes(block.id)),
+    [librarySearch, blockCategoryFilter, favoritesOnly, favoriteLibraryItems]
   );
 
   const filteredModules = useMemo(
@@ -753,7 +904,7 @@ export default function IndependentSiteBuilderPage() {
       );
       setErrorBanner(null);
       setStatusBanner(
-        "Modèle complet « Association familiale ATH VAHLOUL » chargé avec ses 6 pages associatives et familiales (100 % sans boutique)."
+        "Modèle de démonstration chargé avec ses 6 pages prêtes à personnaliser (100 % sans boutique)."
       );
     },
     onError: (err) => {
@@ -1168,7 +1319,7 @@ export default function IndependentSiteBuilderPage() {
           styleElement.dataset.independentCanvasStyle = "true";
           canvasDocument.head.appendChild(styleElement);
         }
-        styleElement.textContent = INDEPENDENT_RESPONSIVE_BASE_CSS;
+        styleElement.textContent = `${INDEPENDENT_RESPONSIVE_BASE_CSS}\n${INDEPENDENT_COMMERCE_CSS}\n${INDEPENDENT_INTERACTIVE_CSS}`;
       }
     } catch {
       // The canvas:load handler retries after the iframe is ready.
@@ -1426,10 +1577,10 @@ export default function IndependentSiteBuilderPage() {
     }
   }
 
-  function insertHtmlIntoCanvas(html: string, label: string) {
+  function insertHtmlIntoCanvas(html: string, label: string, script?: string) {
     const editor = editorRef.current;
     if (editor) {
-      editor.addComponents(html);
+      editor.addComponents(script ? { type: "default", components: html, script } : html);
       syncCurrentEditorToPageState();
       refreshLayersFromEditor(editor);
       setHasUnsavedChanges(true);
@@ -1491,7 +1642,7 @@ export default function IndependentSiteBuilderPage() {
       refreshLayersFromEditor(editorRef.current);
     }
     setStatusBanner(
-      `Modèle complet « ${tpl.name} » (${clonedPages.length} pages avec menus et sous-menus) chargé dans l’éditeur. Pensez à cliquer sur « Enregistrer » pour sauvegarder.`
+      `${getBuilderTemplateLabel(tpl.name)} (${clonedPages.length} pages avec menus et sous-menus) chargé dans l’éditeur. Pensez à cliquer sur « Enregistrer » pour sauvegarder.`
     );
   }
 
@@ -1499,8 +1650,8 @@ export default function IndependentSiteBuilderPage() {
     const tpl = INDEPENDENT_SITE_TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return;
     setPendingConfirmAction({
-      title: `Charger le modèle complet « ${tpl.name} » ?`,
-      description: `Ce modèle remplace les pages actuelles de l’éditeur par les ${tpl.pages.length} pages pré-construites du modèle « ${tpl.name} ».`,
+      title: `Charger ${getBuilderTemplateLabel(tpl.name)} ?`,
+      description: `Ce modèle remplace les pages actuelles de l’éditeur par les ${tpl.pages.length} pages pré-construites.`,
       confirmLabel: "Charger ce modèle complet",
       variant: "primary",
       onConfirm: () => executeApplyTemplateToSite(templateId),
@@ -2155,7 +2306,7 @@ export default function IndependentSiteBuilderPage() {
                 Projet : <strong className="text-[#172033]">{workflowSummary.projectTitle}</strong>{" "}
                 ({workflowSummary.projectModeLabel}) · {workflowSummary.statusDetailLabel} ·{" "}
                 <span className="text-slate-500">{workflowSummary.lastSavedLabel}</span> · Page
-                active : <strong className="text-[#9b563e]">{activePage?.title}</strong> (
+                active : <strong className="text-[#9b563e]">{getBuilderPageLabel(activePage?.title, siteTitle)}</strong> (
                 <code>{activePage?.slug}</code>)
               </p>
             </div>
@@ -2457,7 +2608,7 @@ export default function IndependentSiteBuilderPage() {
               variant="outline"
               size="sm"
               onClick={() =>
-                requestSwitchProjectWithGuard("charger la démonstration ATH VAHLOUL", () =>
+                requestSwitchProjectWithGuard("charger le modèle de démonstration", () =>
                   ensureAthVahloulMutation.mutate()
                 )
               }
@@ -2465,7 +2616,7 @@ export default function IndependentSiteBuilderPage() {
               className="h-7 border-amber-300 bg-amber-50/90 text-xs font-semibold text-amber-950 hover:bg-amber-100 focus-visible:ring-2 focus-visible:ring-[#9b563e]"
             >
               <Sparkles className="mr-1 h-3.5 w-3.5 text-[#9b563e]" />
-              Démo ATH VAHLOUL (6 pages)
+              Charger un modèle de démonstration (6 pages)
             </Button>
           </div>
         </div>
@@ -2810,7 +2961,7 @@ export default function IndependentSiteBuilderPage() {
                   >
                     {INDEPENDENT_SITE_TEMPLATES.map((tpl) => (
                       <option key={tpl.id} value={tpl.id}>
-                        {tpl.name} ({tpl.pages.length} pages)
+                        {getBuilderTemplateLabel(tpl.name)} ({tpl.pages.length} pages)
                       </option>
                     ))}
                   </select>
@@ -2948,6 +3099,7 @@ export default function IndependentSiteBuilderPage() {
         <div className="grid gap-5 xl:grid-cols-12">
           {/* ZONE 1 — BIBLIOTHÈQUE PROFESSIONNELLE À 7 ESPACES (Chantier 2) */}
           <aside className="space-y-4 xl:col-span-4">
+            <BuilderConnectionStatusPanel />
             <Card className="border-[#e2dad0] bg-white shadow-xs">
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
@@ -2958,6 +3110,26 @@ export default function IndependentSiteBuilderPage() {
                     <p className="mt-0.5 text-xs text-slate-600">
                       7 espaces organisés par usage pour construire vos pages sans compétence technique.
                     </p>
+                    <div className="mt-3 rounded-2xl border border-[#e2d8f5] bg-gradient-to-br from-[#fff4fb] via-[#f8f0ff] to-[#eef4ff] p-3">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fuchsia-600 text-lg text-white shadow-sm">✣</span>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-sm font-extrabold text-[#34205f]">Panneau de travail</h3>
+                          <p className="text-[11px] leading-4 text-[#77507d]">Outils classés par couleur</p>
+                        </div>
+                        <span className="hidden rounded-xl border border-[#e7c9e9] bg-white/80 px-2.5 py-2 text-center text-[11px] font-bold text-[#34205f] sm:block">Mode<br />contenu</span>
+                        <span className="rounded-full bg-white/80 px-2 py-1 text-lg leading-none text-slate-600">↶</span>
+                        <span className="rounded-full bg-white/80 px-2 py-1 text-lg leading-none text-slate-600">↷</span>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Familles d’outils par couleur">
+                        {Object.entries(INDEPENDENT_WORKSPACE_PALETTE).map(([key, family]) => (
+                          <span key={key} className="inline-flex items-center gap-1 rounded-full border bg-white/75 px-2 py-1 text-[10px] font-bold" style={{ borderColor: family.border, color: family.text }}>
+                            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: family.dot }} />
+                            {key === "organisation" ? "Organisation" : key === "creation" ? "Création" : key === "media" ? "Média" : key === "structure" ? "Structure" : "Revue"}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                   <Badge
                     variant="outline"
@@ -3039,11 +3211,13 @@ export default function IndependentSiteBuilderPage() {
                           }
                         }}
                         title={tab.description}
-                        className={`group rounded-lg px-2 py-2 text-left text-xs font-bold transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b563e] ${
-                          isSelected
-                            ? meta.activeClass
-                            : "border border-[#ece5dc] bg-[#faf8f5] text-[#172033] hover:bg-[#efe9e0]"
-                        }`}
+                        className="group rounded-xl border px-2 py-2 text-left text-xs font-bold transition motion-reduce:transition-none hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b563e]"
+                        style={(() => {
+                          const palette = INDEPENDENT_TAB_PALETTE[tab.id];
+                          return isSelected
+                            ? { borderColor: palette.active, backgroundColor: palette.active, color: "#ffffff", boxShadow: `0 0 0 2px ${palette.border}` }
+                            : { borderColor: palette.border, backgroundColor: palette.surface, color: palette.text };
+                        })()}
                       >
                         <span className="flex items-center justify-between gap-1">
                           <span className="flex items-center gap-1 truncate">
@@ -3127,7 +3301,7 @@ export default function IndependentSiteBuilderPage() {
                               onClick={() => handleSelectPage(p.id)}
                               className="min-w-0 flex-1 truncate text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b563e]"
                             >
-                              <span>{p.parentPageId ? `↳ ${p.title}` : p.title}</span>
+                              <span>{p.parentPageId ? `↳ ${getBuilderPageLabel(p.title, siteTitle)}` : getBuilderPageLabel(p.title, siteTitle)}</span>
                               <span className="ml-1.5 text-[11px] font-normal text-slate-400">
                                 ({p.slug})
                               </span>
@@ -3360,6 +3534,15 @@ export default function IndependentSiteBuilderPage() {
                 {/* ESPACE 2 : BLOCS & ATELIER CARTES VISUELLES COMPLET (Chantiers 2 & 3) */}
                 {activeLibraryTab === "blocs" && (
                   <div className="space-y-4">
+                    <div className="rounded-2xl border border-[#decff3] bg-gradient-to-r from-[#fff5fb] to-[#f1edff] px-3.5 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-extrabold text-[#34205f]">Bibliothèque de blocs</h3>
+                          <p className="mt-0.5 text-[11px] text-[#6d527c]">Ajoutez des sections prêtes à l’emploi en un clic.</p>
+                        </div>
+                        <span className="rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-bold text-[#6330a0]">{INDEPENDENT_BUILDER_BLOCKS.length} blocs</span>
+                      </div>
+                    </div>
                     {/* ATELIER CARTES VISUELLES COMPLET (Chantier 3) */}
                     <div className="space-y-3 rounded-xl border border-[#d9c3b0] bg-[#faf5ef] p-3.5">
                       <div className="flex items-center justify-between gap-2">
@@ -3820,6 +4003,16 @@ export default function IndependentSiteBuilderPage() {
                     <div className="flex flex-wrap items-center gap-1">
                       <button
                         type="button"
+                        onClick={() => setFavoritesOnly((current) => !current)}
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition ${favoritesOnly ? "bg-amber-500 text-white" : "bg-amber-50 text-amber-800 hover:bg-amber-100"}`}
+                        aria-pressed={favoritesOnly}
+                        title="Afficher uniquement mes blocs favoris"
+                      >
+                        <Star className="h-3 w-3" fill={favoritesOnly ? "currentColor" : "none"} />
+                        Favoris ({favoriteLibraryItems.length})
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setBlockCategoryFilter("all")}
                         className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
                           blockCategoryFilter === "all"
@@ -3834,11 +4027,20 @@ export default function IndependentSiteBuilderPage() {
                           key={cat}
                           type="button"
                           onClick={() => setBlockCategoryFilter(cat)}
-                          className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                          className="rounded-md border px-2 py-1 text-[11px] font-semibold transition hover:brightness-95"
+                          style={
                             blockCategoryFilter === cat
-                              ? "bg-[#9b563e] text-white"
-                              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                          }`}
+                              ? {
+                                  backgroundColor: getIndependentBlockPalette(cat).active,
+                                  borderColor: getIndependentBlockPalette(cat).active,
+                                  color: "#ffffff",
+                                }
+                              : {
+                                  backgroundColor: getIndependentBlockPalette(cat).surface,
+                                  borderColor: getIndependentBlockPalette(cat).border,
+                                  color: getIndependentBlockPalette(cat).text,
+                                }
+                          }
                         >
                           {cat}
                         </button>
@@ -3865,31 +4067,69 @@ export default function IndependentSiteBuilderPage() {
                         </div>
                       ) : (
                         filteredBlocks.map((blk) => (
-                          <div
-                            key={blk.id}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 transition hover:border-[#9b563e]"
-                          >
+                          (() => {
+                            const palette = getIndependentBlockPalette(blk.category);
+                            return (
+                              <div
+                                key={blk.id}
+                                className="flex items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:shadow-sm"
+                                style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+                              >
                             <div className="min-w-0">
-                              <span className="block text-[10px] font-bold uppercase tracking-wider text-[#9b563e]">
+                              <span
+                                className="mb-0.5 inline-flex rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                                style={{ backgroundColor: palette.border, color: palette.text }}
+                              >
                                 {blk.category}
                               </span>
-                              <strong className="block truncate text-xs text-[#172033]">
-                                {blk.label}
-                              </strong>
+                              <div className="flex items-center gap-1">
+                                <strong className="block truncate text-xs text-[#172033]">{blk.label}</strong>
+                                <button
+                                  type="button"
+                                  className="shrink-0 rounded p-0.5 text-amber-500 hover:bg-amber-100"
+                                  onClick={() => toggleLibraryFavorite(blk.id)}
+                                  aria-label={`${favoriteLibraryItems.includes(blk.id) ? "Retirer" : "Ajouter"} ${blk.label} ${favoriteLibraryItems.includes(blk.id) ? "des" : "aux"} favoris`}
+                                  title={favoriteLibraryItems.includes(blk.id) ? "Retirer des favoris" : "Ajouter aux favoris"}
+                                >
+                                  <Star className="h-3.5 w-3.5" fill={favoriteLibraryItems.includes(blk.id) ? "currentColor" : "none"} />
+                                </button>
+                              </div>
                               <p className="line-clamp-2 text-[11px] text-slate-500">
                                 {blk.description}
                               </p>
+                              {previewedLibraryBlockId === blk.id && (
+                                <div className="mt-2 max-h-40 overflow-auto rounded-lg border border-slate-200 bg-white p-2 shadow-inner">
+                                  <div
+                                    className="origin-top-left scale-[0.92]"
+                                    dangerouslySetInnerHTML={{ __html: sanitizeIndependentHtml(blk.content) }}
+                                  />
+                                </div>
+                              )}
                             </div>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="h-7 shrink-0 border-[#e2dad0] text-xs font-semibold hover:border-[#9b563e] hover:text-[#9b563e]"
-                              onClick={() => insertHtmlIntoCanvas(blk.content, blk.label)}
-                            >
-                              + Insérer
-                            </Button>
-                          </div>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                              className="h-7 shrink-0 bg-white/80 text-xs font-semibold"
+                              style={{ borderColor: palette.border, color: palette.text }}
+                                onClick={() => insertHtmlIntoCanvas(blk.content, blk.label)}
+                              >
+                                + Insérer
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 shrink-0 px-2 text-[11px] text-slate-700"
+                                onClick={() => setPreviewedLibraryBlockId((current) => current === blk.id ? null : blk.id)}
+                                aria-expanded={previewedLibraryBlockId === blk.id}
+                              >
+                                <Eye className="mr-1 h-3 w-3" />
+                                {previewedLibraryBlockId === blk.id ? "Fermer" : "Aperçu"}
+                              </Button>
+                              </div>
+                            );
+                          })()
                         ))
                       )}
                     </div>
@@ -4609,7 +4849,7 @@ export default function IndependentSiteBuilderPage() {
                             size="sm"
                             variant="outline"
                             className="mt-2.5 h-7 w-full border-[#e2dad0] text-xs font-semibold hover:border-[#9b563e] hover:text-[#9b563e]"
-                            onClick={() => insertHtmlIntoCanvas(mod.html, mod.label)}
+                          onClick={() => insertHtmlIntoCanvas(mod.html, mod.label, mod.script)}
                           >
                             + Ajouter ce module à la page
                           </Button>
@@ -4755,7 +4995,7 @@ export default function IndependentSiteBuilderPage() {
                               {tpl.pages.length} pages · Menu inclus
                             </span>
                           </div>
-                          <h4 className="mt-2 text-sm font-bold text-[#172033]">{tpl.name}</h4>
+                          <h4 className="mt-2 text-sm font-bold text-[#172033]">{getBuilderTemplateLabel(tpl.name)}</h4>
                           <p className="mt-1 line-clamp-2 text-xs text-slate-600">
                             {tpl.description}
                           </p>
@@ -4765,7 +5005,7 @@ export default function IndependentSiteBuilderPage() {
                                 key={p.id}
                                 className="rounded bg-[#faf8f5] px-1.5 py-0.5 text-[10px] text-slate-600"
                               >
-                                {p.title}
+                                {getBuilderPageLabel(p.title, tpl.name)}
                               </span>
                             ))}
                           </div>
@@ -4803,7 +5043,7 @@ export default function IndependentSiteBuilderPage() {
                       </Badge>
                     </div>
                     <CardTitle className="mt-0.5 text-base text-[#172033]">
-                      {siteTitle} — Page « {activePage?.title} »
+                      {siteTitle} — Page « {getBuilderPageLabel(activePage?.title, siteTitle)} »
                     </CardTitle>
                     <CardDescription className="text-xs">
                       Double-cliquez sur un texte ou une image dans la page pour le modifier directement, ou utilisez la bibliothèque à gauche.
@@ -4823,7 +5063,7 @@ export default function IndependentSiteBuilderPage() {
                             : "bg-[#faf8f5] text-slate-700 hover:bg-[#ece5dc]"
                         }`}
                       >
-                        {p.parentPageId ? `↳ ${p.title}` : p.title}
+                        {p.parentPageId ? `↳ ${getBuilderPageLabel(p.title, siteTitle)}` : getBuilderPageLabel(p.title, siteTitle)}
                       </button>
                     ))}
                   </div>
@@ -4950,9 +5190,11 @@ export default function IndependentSiteBuilderPage() {
                         bm.add(mod.id, {
                           label: mod.label,
                           category: `Modules · ${mod.category}`,
-                          content: mod.html,
+                          content: mod.script ? { type: "default", components: mod.html, script: mod.script } : mod.html,
+                          ...(mod.traits ? { traits: mod.traits } : {}),
                         });
                       });
+                      requestAnimationFrame(() => decorateIndependentGrapesjsBlockManager());
                       if (activePageRef.current) {
                         syncCanvasPage(editor, activePageRef.current);
                       }
@@ -4974,6 +5216,7 @@ export default function IndependentSiteBuilderPage() {
                       editor.on("canvas:frame:load", () => {
                         applyCanvasBaseStyleSheet(editor);
                         syncCanvasDeviceAndZoom(editor, devicePresetRef.current);
+                        requestAnimationFrame(() => decorateIndependentGrapesjsBlockManager());
                       });
                       editor.on("device:select", (deviceModel) => {
                         const selectedId = (deviceModel?.get?.("id") ?? deviceModel?.id) as

@@ -43,6 +43,19 @@ if (typeof window !== "undefined") {
 
 const queryClient = new QueryClient();
 
+// The frontend can be hosted independently from the API (for example on
+// Vercel while the Express/tRPC backend stays on Railway). Public storefronts
+// must use their same-origin proxy so the host header survives the CDN hop;
+// Studio may continue using the configured public API origin.
+const configuredApiOrigin = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
+const isPublicStorefront = typeof window !== "undefined"
+  && !["studio.mazigho.com", "studio.mazigho.ch"].includes(window.location.hostname);
+const trpcUrl = isPublicStorefront
+  ? "/api/trpc"
+  : configuredApiOrigin
+  ? `${configuredApiOrigin.replace(/\/$/, "")}/api/trpc`
+  : "/api/trpc";
+
 const redirectToLoginIfUnauthorized = (error: unknown) => {
   if (!(error instanceof TRPCClientError)) return;
   if (typeof window === "undefined") return;
@@ -74,11 +87,12 @@ queryClient.getMutationCache().subscribe(event => {
 const trpcClient = trpc.createClient({
   links: [
     httpBatchLink({
-      url: "/api/trpc",
+      url: trpcUrl,
       transformer: superjson,
       fetch(input, init) {
         const headers = new Headers(init?.headers);
         if (typeof window !== "undefined") {
+          headers.set("x-mazigho-store-host", window.location.host);
           const sessionToken = window.localStorage.getItem("mazigho_session_token");
           if (sessionToken) {
             headers.set("x-mazigho-session", sessionToken);

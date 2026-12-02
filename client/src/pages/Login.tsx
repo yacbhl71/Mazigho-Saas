@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -332,6 +332,16 @@ export default function Login() {
                   >
                     {login.isPending ? copy.login.submitting : copy.login.submit}
                   </Button>
+                  {login.isError && (
+                    <div
+                      role="alert"
+                      aria-live="assertive"
+                      className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm leading-5 text-red-800"
+                    >
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{login.error?.message || "La connexion a échoué. Vérifiez vos identifiants puis réessayez."}</span>
+                    </div>
+                  )}
                 </form>
                 <p className="mt-6 text-center text-sm text-slate-600">
                   {copy.login.noAccount}{" "}

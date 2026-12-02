@@ -3038,14 +3038,30 @@ export const adminRouter = router({
       } catch (error) {
         if (error instanceof Error && error.message === "VISUAL_BUILDER_PUBLICATION_INVALID") throw new TRPCError({ code: "BAD_REQUEST", message: "Le contenu visuel ne peut pas être publié dans cet état." });
         if (error instanceof Error && error.message === "VISUAL_BUILDER_INDEPENDENT_PUBLICATION_FORBIDDEN") throw new TRPCError({ code: "BAD_REQUEST", message: "Un site vitrine sans boutique ne peut pas être publié directement comme boutique. Activez d’abord une boutique sur ce projet." });
+        if (error instanceof Error && error.message === "VISUAL_BUILDER_COMMERCE_BINDING_INCOMPLETE") {
+          const details = (error as Error & { details?: string[] }).details;
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: details?.length
+              ? `Certaines actions ou zones e-commerce reliées sont incomplètes avant publication : ${details.slice(0, 3).join(" · ")}`
+              : "Certaines actions ou zones e-commerce reliées sont incomplètes avant publication.",
+          });
+        }
         if (error instanceof Error && error.message === "VISUAL_PROJECT_SECRET_DETECTED") throw new TRPCError({ code: "BAD_REQUEST", message: "Aucune clé API ou donnée sensible de paiement ne peut être publiée dans un projet visuel." });
         throw error;
       }
     }),
+    getVisualBuilderCommerceCatalogue: platformProcedure.input(z.object({ storeId: z.number().int().positive() })).query(async ({ input }) => {
+      const store = await db.getStudioManagedStore(input.storeId);
+      if (!store) throw new TRPCError({ code: "NOT_FOUND", message: "Boutique introuvable." });
+      return db.getStudioVisualBuilderCommerceCatalogue(store.id);
+    }),
     getVisualBuilderCloneSource: platformProcedure.input(z.object({ storeId: z.number().int().positive() })).query(async ({ input }) => {
+      const store = await db.getStudioManagedStore(input.storeId);
+      if (!store) throw new TRPCError({ code: "NOT_FOUND", message: "Boutique introuvable." });
       const [content, catalogue] = await Promise.all([
-        db.getStudioOwnerPublicStorefrontContent(input.storeId),
-        db.getStudioOwnerExistingCatalogue(input.storeId),
+        db.getStudioOwnerPublicStorefrontContent(store.id),
+        db.getStudioOwnerExistingCatalogue(store.id),
       ]);
       return {
         store: content.store,

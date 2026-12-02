@@ -22,6 +22,7 @@ import { normalizeOwnerProductVariantDraft, type OwnerProductVariantDraft } from
 import { normalizeStoreMarketSettings, parseStoreMarketSettings, type StoreMarketSettings } from "../shared/storeMarketSettings";
 import { getStoreTaxPolicyForCountry, normalizeStoreTaxPolicies, parseStoreTaxPolicies, type StoreTaxPolicy } from "../shared/storeTaxPolicy";
 import { calculateConvertedCartTotals, convertChfCents, convertToChfCents, currencyConfigFromSettings, isStoreCurrencyCode, type StoreCurrencyConfig } from "../shared/storeCurrency";
+import { assertValidVisualCommerceForPublish, isAllowlistedVisualFontUrl, sanitizeImportedVisualCss, sanitizeImportedVisualHtml, type VisualCommerceCatalogSnapshot } from "../shared/visualCommerceBinding";
 import { createAlgeriaWilayaReferenceSettings, getAlgeriaWilayaDeliveryQuote, isAlgeriaWilayaDeliveryConfigured, normalizeAlgeriaWilayaDeliverySettings, parseAlgeriaWilayaDeliverySettings, type AlgeriaDeliveryMode, type AlgeriaWilayaDeliverySettings } from "../shared/algeriaWilayaDelivery";
 import { getStoreRecoveryHost, getStoreSlugForRecoveryHost, mayUsePlatformStoreFallback, normalizeStoreHost } from "./services/storeScope";
 import { reviewStoreProvisioningDraft } from "./services/storeProvisioningReview";
@@ -141,6 +142,14 @@ import {
   clearDemoCart,
   getDemoAdminStats,
 } from "./db/demoFallback";
+import {
+  LEGACY_RITUELS_STORE_ID,
+  getLegacyImages,
+  isLegacyRituelsStore,
+  legacyRituelsCategories,
+  legacyRituelsDesignPatch,
+  legacyRituelsProducts,
+} from "./rituelsLegacy";
 
 const { accountTokens, users, stores, storeMemberships, storeProvisioningDrafts, storeSettings, storeAiMonthlyUsage, studioImageGenerationUsage, ownerKnowledgeDocuments, ownerAiConversations, ownerAiConversationMessages, ownerAiWorkspaceDocuments, storeCmsPages, categories, products, productCategories, productImages, ownerProductVariants, productTranslations, publicContentTranslations, productDeliveryProfiles, reviews, contactMessages, orders, orderDecisions, orderItems, orderFulfillmentJobs, orderSupplierOrders, supplierWebhookEvents, accountingEntries, carts, cartItems, banners, settings, promotions, promotionRedemptions, auditLogs, returnRequests, returnRequestItems, returnRequestEvents, customCreationRequests, customCreationRequestEvents, campaigns, stripeConnectedAccounts, stripeLiveConnectedAccounts, lemonSqueezyBillingCheckouts, lemonSqueezySubscriptions, lemonSqueezyWebhookEvents, studioProjectMembers, studioFamilyAnnouncements } = schema;
 type StorefrontBannerRow = typeof banners.$inferSelect;
@@ -3555,6 +3564,36 @@ export async function resolveStoreForHost(host?: string | null): Promise<StoreSc
     await ensureMultiStoreSchema();
     const db = await getDb();
     const normalizedHost = normalizeStoreHost(host);
+    if (normalizedHost === "rituels.mazigho.ch") {
+      // This alias is the public replacement for rabios.mazigho.ch. Keep it
+      // pinned to the historical tenant before any generic/domain lookup can
+      // select the seeded store 15.
+      return {
+        id: 7020003,
+        slug: "rituels-dinfusion-rabios",
+        displayName: "Rituels d’Infusion",
+        primaryDomain: normalizedHost,
+        // Restauration éditoriale uniquement : conserver le tenant historique
+        // public, mais fermer panier, commandes et paiements sans mutation DB.
+        status: "limited",
+        isPlatformStore: 0,
+      };
+    }
+    const knownStoreHostIds: Record<string, number> = {
+      "tiziri.mazigho.ch": 2,
+      "atlas-deco.mazigho.ch": 3,
+      "moda.mazigho.ch": 4,
+      "kenza.mazigho.ch": 9570006,
+      "dyama.mazigho.ch": 3150009,
+      "connect.mazigho.ch": 9,
+      "lina.mazigho.ch": 9570005,
+      "asma.mazigho.ch": 12,
+      "pets.mazigho.ch": 13,
+      "marche-atlas.mazigho.ch": 10770006,
+      // The designed Rituels storefront is the historical rabios record;
+      // store 15 is only the generic seeded/demo record.
+      "rituels.mazigho.ch": 7020003,
+    };
     if (!db) {
       if (normalizedHost) {
         if (["bhll.mazigho.com", "bhllvoyage.mazigho.ch", "bhll.mazigho.ch", "bhll-voyage.mazigho.com"].includes(normalizedHost)) {
@@ -3563,6 +3602,8 @@ export async function resolveStoreForHost(host?: string | null): Promise<StoreSc
         }
         const byDomain = DEMO_STORES.find(s => s.primaryDomain === normalizedHost);
         if (byDomain) return byDomain;
+        const byKnownHost = DEMO_STORES.find(s => s.id === knownStoreHostIds[normalizedHost]);
+        if (byKnownHost) return { ...byKnownHost, primaryDomain: normalizedHost };
       }
       const recoverySlug = getStoreSlugForRecoveryHost(normalizedHost);
       if (recoverySlug) {
@@ -3577,6 +3618,14 @@ export async function resolveStoreForHost(host?: string | null): Promise<StoreSc
       const bhllStore = await db.select({ id: stores.id, slug: stores.slug, displayName: stores.displayName, primaryDomain: stores.primaryDomain, status: stores.status, isPlatformStore: stores.isPlatformStore }).from(stores).where(eq(stores.id, 4)).limit(1);
       if (bhllStore[0]) return { ...bhllStore[0], primaryDomain: "bhll.mazigho.com", status: "active" };
     }
+    // Rabios was deliberately renamed and moved to rituels.mazigho.ch.
+    // Resolve the historical store before the database's old direct-domain row
+    // (store 15), so the restored design and catalogue cannot be shadowed.
+    if (normalizedHost === "rituels.mazigho.ch") {
+      const historicalRituelsStore = await db.select({ id: stores.id, slug: stores.slug, displayName: stores.displayName, primaryDomain: stores.primaryDomain, status: stores.status, isPlatformStore: stores.isPlatformStore })
+        .from(stores).where(eq(stores.id, 7020003)).limit(1);
+      if (historicalRituelsStore[0]) return { ...historicalRituelsStore[0], primaryDomain: normalizedHost };
+    }
     if (normalizedHost === "test-pickybars.mazigho.ch") {
       const testStore = await db.select({ id: stores.id, slug: stores.slug, displayName: stores.displayName, primaryDomain: stores.primaryDomain, status: stores.status, isPlatformStore: stores.isPlatformStore })
         .from(stores).innerJoin(storeSettings, eq(storeSettings.storeId, stores.id))
@@ -3587,6 +3636,12 @@ export async function resolveStoreForHost(host?: string | null): Promise<StoreSc
       ? await db.select({ id: stores.id, slug: stores.slug, displayName: stores.displayName, primaryDomain: stores.primaryDomain, status: stores.status, isPlatformStore: stores.isPlatformStore }).from(stores).where(eq(stores.primaryDomain, normalizedHost)).limit(1)
       : [];
     if (byDomain[0]) return byDomain[0];
+    const knownStoreId = normalizedHost ? knownStoreHostIds[normalizedHost] : undefined;
+    if (knownStoreId) {
+      const byKnownHost = await db.select({ id: stores.id, slug: stores.slug, displayName: stores.displayName, primaryDomain: stores.primaryDomain, status: stores.status, isPlatformStore: stores.isPlatformStore })
+        .from(stores).where(eq(stores.id, knownStoreId)).limit(1);
+      if (byKnownHost[0]) return { ...byKnownHost[0], primaryDomain: normalizedHost };
+    }
     const recoverySlug = getStoreSlugForRecoveryHost(normalizedHost);
     if (recoverySlug) {
       const byRecoveryHost = await db.select({ id: stores.id, slug: stores.slug, displayName: stores.displayName, primaryDomain: stores.primaryDomain, status: stores.status, isPlatformStore: stores.isPlatformStore })
@@ -4035,6 +4090,58 @@ export async function getStudioStoreOwnershipAudit() {
   for (const store of storesAudit) { if (!store.isPlatformStore) groups.set(store.family, [...(groups.get(store.family) ?? []), store]); }
   const duplicateGroups = Array.from(groups.entries()).filter(([, members]) => members.length > 1).map(([family, members]) => ({ family, stores: members.map((store: any) => ({ id: store.id, displayName: store.displayName, primaryDomain: store.primaryDomain, status: store.status, owners: store.owners, likelyRecipe: store.likelyRecipe, recommendation: store.recommendation })) }));
   return { generatedAt: new Date(), stores: storesAudit, duplicateGroups, summary: { total: storesAudit.length, assigned: storesAudit.filter(store => store.owners.length > 0).length, unassigned: storesAudit.filter(store => store.owners.length === 0).length, recipeCandidates: storesAudit.filter(store => store.recommendation === "candidate_archivage").length, duplicateGroups: duplicateGroups.length } };
+}
+
+/**
+ * Read-only inventory signals for private editorial assets. This intentionally
+ * returns presence/count metadata only; page HTML, media URLs and project JSON
+ * never leave the Studio database through the inventory projection.
+ */
+export async function getStudioStorePrivateContentSignals(storeIds?: number[]) {
+  const ids = storeIds?.filter(id => Number.isInteger(id) && id > 0) ?? [];
+  const requestedIds = new Set(ids);
+  const keys = ["owner_page_drafts", "owner_collection_drafts", "studio_visual_builder_project_v1"] as const;
+  const database = await getDb();
+  if (!database) {
+    const sourceStores = DEMO_STORES.filter(store => requestedIds.size === 0 || requestedIds.has(store.id));
+    return sourceStores.map(store => ({
+      storeId: store.id,
+      hasPrivatePages: Boolean(getDemoStoreSettingValue(store.id, "owner_page_drafts")),
+      hasPrivateCollections: Boolean(getDemoStoreSettingValue(store.id, "owner_collection_drafts")),
+      hasVisualBuilderProject: Boolean(getDemoStoreSettingValue(store.id, "studio_visual_builder_project_v1")),
+      visualPageCount: 0,
+    }));
+  }
+
+  const rows = await database
+    .select({ storeId: storeSettings.storeId, key: storeSettings.key, value: storeSettings.value })
+    .from(storeSettings)
+    .where(inArray(storeSettings.key, [...keys]));
+  const byStore = new Map<number, { pages: boolean; collections: boolean; project: boolean; visualPageCount: number }>();
+  for (const row of rows) {
+    if (requestedIds.size > 0 && !requestedIds.has(row.storeId)) continue;
+    const current = byStore.get(row.storeId) ?? { pages: false, collections: false, project: false, visualPageCount: 0 };
+    if (row.key === "owner_page_drafts") current.pages = Boolean(row.value);
+    if (row.key === "owner_collection_drafts") current.collections = Boolean(row.value);
+    if (row.key === "studio_visual_builder_project_v1") {
+      current.project = Boolean(row.value);
+      try {
+        const parsed = JSON.parse(row.value) as { project?: { pages?: unknown[] }; pages?: unknown[] };
+        const pages = Array.isArray(parsed.project?.pages) ? parsed.project.pages : Array.isArray(parsed.pages) ? parsed.pages : [];
+        current.visualPageCount = pages.length;
+      } catch {
+        current.visualPageCount = 0;
+      }
+    }
+    byStore.set(row.storeId, current);
+  }
+  return Array.from(byStore.entries()).map(([storeId, signals]) => ({
+    storeId,
+    hasPrivatePages: signals.pages,
+    hasPrivateCollections: signals.collections,
+    hasVisualBuilderProject: signals.project,
+    visualPageCount: signals.visualPageCount,
+  }));
 }
 
 export async function purgeSaasExternalChStores() {
@@ -5217,11 +5324,91 @@ const STUDIO_VISUAL_BUILDER_PUBLISHED_KEY = "studio_visual_builder_published_v1"
 type StudioVisualBuilderVersion = { id: string; mode: string; project: Record<string, unknown>; createdAt: string };
 
 function sanitizePublishedBuilderHtml(value: string) {
-  return value.replace(/<\/?(script|iframe|object|embed|form)(?:\s[^>]*)?>/gi, "").replace(/\s+on[a-z-]+\s*=\s*(["']).*?\1/gi, "").replace(/javascript\s*:/gi, "");
+  return sanitizeImportedVisualHtml(value).html;
 }
 
 function sanitizePublishedBuilderCss(value: string) {
-  return value.replace(/@import[^;]+;?/gi, "").replace(/expression\s*\([^)]*\)/gi, "").replace(/url\s*\(\s*["']?javascript:[^)]*\)/gi, "");
+  return sanitizeImportedVisualCss(value).css;
+}
+
+export async function getStudioVisualBuilderCommerceCatalogue(
+  storeId: number
+): Promise<VisualCommerceCatalogSnapshot> {
+  const [catalogue, currency] = await Promise.all([
+    getStudioOwnerExistingCatalogue(storeId),
+    getStoreCurrencyConfig(storeId),
+  ]);
+  const activeProducts = catalogue.products.filter(
+    product => product.status === "active"
+  );
+  const categorySlugById = new Map(
+    catalogue.categories.map(category => [category.id, category.slug])
+  );
+  const variantsMap = await getPublicOwnerProductVariantsForProducts(
+    activeProducts.map(product => product.id),
+    storeId
+  );
+  const originalPriceByProductId = new Map<number, number | null>();
+  const db = await getDb();
+  if (!db) {
+    for (const demoProduct of DEMO_PRODUCTS.filter(p => p.storeId === storeId)) {
+      originalPriceByProductId.set(
+        demoProduct.id,
+        typeof (demoProduct as { originalPrice?: unknown }).originalPrice === "number"
+          ? ((demoProduct as { originalPrice?: number }).originalPrice ?? null)
+          : null
+      );
+    }
+  } else if (activeProducts.length > 0) {
+    const priceRows = await db
+      .select({ id: products.id, originalPrice: products.originalPrice })
+      .from(products)
+      .where(eq(products.storeId, storeId));
+    for (const row of priceRows) {
+      originalPriceByProductId.set(row.id, row.originalPrice ?? null);
+    }
+  }
+
+  return {
+    storeId: catalogue.store.id,
+    storeName: catalogue.store.displayName,
+    currencyCode: currency.code,
+    categories: catalogue.categories.map(category => ({
+      id: category.id,
+      slug: category.slug,
+      name: category.name,
+      description: category.description ?? null,
+      imageUrl: category.imageUrl ?? null,
+    })),
+    products: activeProducts.map(product => {
+      const variants = (variantsMap.get(product.id) ?? []).map(variant => ({
+        id: variant.id,
+        label: variant.label,
+        priceAdjustmentCents: Number(variant.priceAdjustmentCents || 0),
+        stock: Number(variant.stock || 0),
+        imageUrl: variant.imageUrl ?? null,
+      }));
+      return {
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        description: product.description ?? null,
+        price: Number(product.price || 0),
+        compareAtPrice: originalPriceByProductId.get(product.id) ?? null,
+        stock: Number(product.stock || 0),
+        featured: Boolean(product.featured),
+        showNewBadge: Boolean(product.showNewBadge),
+        categoryId: product.categoryId ?? null,
+        categorySlug:
+          product.categoryId != null
+            ? categorySlugById.get(product.categoryId) ?? null
+            : null,
+        imageUrl: product.images[0] ?? null,
+        status: product.status,
+        variants,
+      };
+    }),
+  };
 }
 
 function publishedBuilderUrl(value: unknown) {
@@ -5235,12 +5422,18 @@ function getPublishedBuilderMetadata(project: Record<string, unknown>) {
   const page = pages.find(item => Boolean(item && typeof item === "object" && (item as Record<string, unknown>).id === activePageId)) || pages[0];
   const pageRecord = page && typeof page === "object" ? page as Record<string, unknown> : {};
   const settings = pageRecord.settings && typeof pageRecord.settings === "object" ? pageRecord.settings as Record<string, unknown> : {};
+  const fontUrls = Array.isArray(project.importedFontUrls)
+    ? project.importedFontUrls
+        .filter((item): item is string => typeof item === "string" && isAllowlistedVisualFontUrl(item))
+        .slice(0, 12)
+    : [];
   return {
     title: String(pageRecord.title || "Votre boutique").trim().slice(0, 120),
     description: String(settings.description || project.pageDescription || "").trim().slice(0, 320),
     language: /^[a-z]{2}(?:-[A-Z]{2})?$/.test(String(settings.language || "fr")) ? String(settings.language) : "fr",
     socialCoverUrl: publishedBuilderUrl(settings.socialCoverUrl),
     faviconUrl: publishedBuilderUrl(settings.faviconUrl),
+    fontUrls,
   };
 }
 
@@ -5868,7 +6061,12 @@ export async function publishStudioVisualBuilderProject(input: {
   publishedPages?: PublishedBuilderPage[];
   versionId?: string;
 }) {
-  assertNoSecretsInVisualProject(input.project);
+  assertNoSecretsInVisualProject({
+    project: input.project,
+    html: input.html,
+    css: input.css,
+    publishedPages: input.publishedPages,
+  });
   const state = resolveVisualProjectState(
     {
       ...input.project,
@@ -5890,6 +6088,41 @@ export async function publishStudioVisualBuilderProject(input: {
   if (!html || html.length > 3_000_000 || css.length > 1_000_000) {
     throw new Error("VISUAL_BUILDER_PUBLICATION_INVALID");
   }
+  const publishedPages = (input.publishedPages ?? [])
+    .map((page) => {
+      const sanitizedPageHtml = sanitizePublishedBuilderHtml(page.html).trim();
+      return {
+        ...page,
+        html: state.commerceEnabled
+          ? sanitizedPageHtml
+          : stripPublishedCatalogueMarkers(sanitizedPageHtml),
+        css: sanitizePublishedBuilderCss(page.css).trim(),
+      };
+    })
+    .filter((page) => page.html.trim() && page.slug.startsWith("/"));
+
+  if (state.commerceEnabled) {
+    const catalogueSnapshot = await getStudioVisualBuilderCommerceCatalogue(
+      input.storeId
+    );
+    const availableProductIds = catalogueSnapshot.products.map(p => p.id);
+    const availableCategorySlugs = catalogueSnapshot.categories.map(c => c.slug);
+    assertValidVisualCommerceForPublish(html, {
+      commerceEnabled: true,
+      hasStore: true,
+      availableProductIds,
+      availableCategorySlugs,
+    });
+    for (const page of publishedPages) {
+      assertValidVisualCommerceForPublish(page.html, {
+        commerceEnabled: true,
+        hasStore: true,
+        availableProductIds,
+        availableCategorySlugs,
+      });
+    }
+  }
+
   const publishedAt = new Date().toISOString();
   const previousPublishedRaw = await getStoreSettingValue(input.storeId, STUDIO_VISUAL_BUILDER_PUBLISHED_KEY);
   let previousHistory: Array<{ id: string; publishedAt: string; pageCount: number; versionId: string | null; mode: string; projectMode: string; commerceEnabled: boolean }> = [];
@@ -5901,14 +6134,6 @@ export async function publishStudioVisualBuilderProject(input: {
       previousHistory = [];
     }
   }
-  const publishedPages = (input.publishedPages ?? [])
-    .map((page) => ({
-      ...page,
-      html: state.commerceEnabled
-        ? page.html
-        : stripPublishedCatalogueMarkers(page.html),
-    }))
-    .filter((page) => page.html.trim() && page.slug.startsWith("/"));
   const publicationHistory = [{ id: randomUUID(), publishedAt, pageCount: publishedPages.length || 1, versionId: input.versionId ?? null, mode: input.mode, projectMode: state.projectMode, commerceEnabled: state.commerceEnabled }, ...previousHistory];
   await setStoreSettingValue(
     input.storeId,
@@ -7294,6 +7519,7 @@ function buildMysqlPoolOptions(rawUrl: string): mysql.PoolOptions {
     idleTimeout: 60000,
     queueLimit: 0,
     enableKeepAlive: true,
+    connectTimeout: 15000,
   };
 
   const match = trimmed.match(/^mysql:\/\/([^:]+):(.+)@([^/]*)\/([^?]+)(?:\?(.*))?$/);
@@ -7491,6 +7717,7 @@ export async function ensureSuperAdminSeed() {
       type SeedAccount = Pick<InsertUser, "openId" | "name"> & { email: string; role: NonNullable<InsertUser["role"]> };
       const adminAccounts: readonly SeedAccount[] = [
         { openId: "operator-yacbhl71", email: "yacbhl71@gmail.com", name: "Yacine (Super Admin)", role: "admin" },
+        { openId: "operator-yacbhll", email: "yacbhll@gmail.com", name: "Yacine (Studio .ch)", role: "admin" },
         { openId: "local_demo_admin", email: "admin@mazigho.ch", name: "Direction MAZIGHO Studio", role: "admin" },
         { openId: "user-bhllvoyage", email: "bhllvoyage@gmail.com", name: "BHLL Voyage", role: "user" },
       ];
@@ -8231,6 +8458,7 @@ export async function repairOwnerAccount(input: {
 // Categories queries
 export async function getAllCategories(storeId?: number) {
   await ensureCreativeCatalogSeed();
+  if (isLegacyRituelsStore(storeId)) return legacyRituelsCategories;
   const db = await getDb();
   if (!db) {
     const effectiveStoreId = storeId ?? 1;
@@ -8242,6 +8470,7 @@ export async function getAllCategories(storeId?: number) {
 
 export async function getCategoryBySlug(slug: string, storeId?: number) {
   await ensureCreativeCatalogSeed();
+  if (isLegacyRituelsStore(storeId)) return legacyRituelsCategories.find(category => category.slug === slug);
   const db = await getDb();
   if (!db) {
     const effectiveStoreId = storeId ?? 1;
@@ -8672,6 +8901,7 @@ export async function getLocalizedCategoryBySlug(slug: string, locale: "fr" | Pu
 
 export async function getAllProducts(storeId?: number) {
   await ensureStoreCatalogScopeSchema();
+  if (isLegacyRituelsStore(storeId)) return legacyRituelsProducts.map(({ legacyImageUrl: _legacyImageUrl, ...product }) => ({ ...product, categoryIds: [product.categoryId], isManualProduct: true }));
   const db = await getDb();
   if (!db) {
     const effectiveStoreId = storeId ?? 1;
@@ -8709,6 +8939,7 @@ export async function getAllProducts(storeId?: number) {
 
 export async function getFeaturedProducts(limit: number = 8, storeId?: number) {
   await ensureStoreCatalogScopeSchema();
+  if (isLegacyRituelsStore(storeId)) return legacyRituelsProducts.filter(product => product.featured === 1).slice(0, limit).map(({ legacyImageUrl: _legacyImageUrl, ...product }) => ({ ...product, isManualProduct: true }));
   const db = await getDb();
   if (!db) {
     const effectiveStoreId = storeId ?? 1;
@@ -8748,6 +8979,7 @@ export async function getFeaturedProducts(limit: number = 8, storeId?: number) {
 
 export async function getProductsByCategory(categoryId: number, storeId?: number) {
   await ensureStoreCatalogScopeSchema();
+  if (isLegacyRituelsStore(storeId)) return legacyRituelsProducts.filter(product => product.categoryId === categoryId).map(({ legacyImageUrl: _legacyImageUrl, ...product }) => ({ ...product, categoryIds: [product.categoryId], isManualProduct: true }));
   const db = await getDb();
   if (!db) {
     const effectiveStoreId = storeId ?? 1;
@@ -8786,6 +9018,13 @@ export async function getProductsByCategory(categoryId: number, storeId?: number
 }
 export async function getProductBySlug(slug: string, storeId?: number) {
   await ensureStoreCatalogScopeSchema();
+  if (isLegacyRituelsStore(storeId)) {
+    const product = legacyRituelsProducts.find(item => item.slug === slug);
+    if (!product) return undefined;
+    const category = legacyRituelsCategories.find(item => item.id === product.categoryId);
+    const { legacyImageUrl: _legacyImageUrl, ...publicProduct } = product;
+    return { ...publicProduct, categoryCatalogSection: category?.catalogSection ?? "standard", isManualProduct: true, deliveryProfiles: [] };
+  }
   const db = await getDb();
   if (!db) {
     const effectiveStoreId = storeId ?? 1;
@@ -8834,6 +9073,13 @@ export async function getProductBySlug(slug: string, storeId?: number) {
 
 export async function getProductById(productId: number, storeId?: number) {
   await ensureStoreCatalogScopeSchema();
+  if (isLegacyRituelsStore(storeId)) {
+    const product = legacyRituelsProducts.find(item => item.id === productId);
+    if (!product) return undefined;
+    const category = legacyRituelsCategories.find(item => item.id === product.categoryId);
+    const { legacyImageUrl: _legacyImageUrl, ...publicProduct } = product;
+    return { ...publicProduct, categoryCatalogSection: category?.catalogSection ?? "standard", isManualProduct: true, deliveryProfiles: [] };
+  }
   const db = await getDb();
   if (!db) {
     const effectiveStoreId = storeId ?? 1;
@@ -8880,6 +9126,7 @@ export async function getProductById(productId: number, storeId?: number) {
 // Product images queries
 export async function getProductImages(productId: number, storeId?: number): Promise<ProductImageRow[]> {
   await ensureStoreCatalogScopeSchema();
+  if (isLegacyRituelsStore(storeId)) return (getLegacyImages([productId]).get(productId) || []) as ProductImageRow[];
   const db = await getDb();
   if (!db) {
     const effectiveStoreId = storeId ?? 1;
@@ -8997,6 +9244,7 @@ export async function getProductImagesForProducts(ids: number[], storeId?: numbe
   const map = new Map<number, Array<typeof productImages.$inferSelect>>();
   if (ids.length === 0) return map;
   await ensureStoreCatalogScopeSchema();
+  if (isLegacyRituelsStore(storeId)) return getLegacyImages(ids) as Map<number, Array<typeof productImages.$inferSelect>>;
   const db = await getDb();
   if (!db) {
     const effectiveStoreId = storeId ?? 1;
@@ -15018,9 +15266,45 @@ export async function isStorefrontThemeAllowedForStore(storeId: number, themeId:
   return access.themeIds.includes(themeId);
 }
 
+type PublicStoreIdentity = { displayName: string; isPlatformStore: boolean };
+
+async function getPublicStoreIdentity(storeId?: number): Promise<PublicStoreIdentity | null> {
+  if (!storeId || storeId <= 0) return null;
+  try {
+    const database = await getDb();
+    if (!database) {
+      const store = DEMO_STORES.find(candidate => candidate.id === storeId);
+      return store ? { displayName: store.displayName, isPlatformStore: Boolean(store.isPlatformStore) } : null;
+    }
+    const [store] = await database
+      .select({ displayName: stores.displayName, isPlatformStore: stores.isPlatformStore })
+      .from(stores)
+      .where(eq(stores.id, storeId))
+      .limit(1);
+    return store ? { displayName: store.displayName, isPlatformStore: Boolean(store.isPlatformStore) } : null;
+  } catch (error) {
+    console.warn("[MultiStore] Unable to read public store identity", error);
+    return null;
+  }
+}
+
+function replaceDefaultBrandTokens<T>(value: T, brandName: string): T {
+  if (typeof value === "string") return value.replace(/MAZIGHO/g, brandName) as T;
+  if (Array.isArray(value)) return value.map(item => replaceDefaultBrandTokens(item, brandName)) as T;
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceDefaultBrandTokens(item, brandName)])) as T;
+}
+
 export async function getDesignProfile(storeId?: number): Promise<DesignProfile> {
+  if (storeId === LEGACY_RITUELS_STORE_ID) return { ...defaultDesignProfile, ...legacyRituelsDesignPatch };
+  const storeIdentity = await getPublicStoreIdentity(storeId);
   const value = await getStoreSettingValue(storeId, "design_profile");
-  if (!value) return { ...defaultDesignProfile };
+  if (!value) {
+    if (storeIdentity && !storeIdentity.isPlatformStore && storeIdentity.displayName.trim()) {
+      return replaceDefaultBrandTokens({ ...defaultDesignProfile }, storeIdentity.displayName.trim());
+    }
+    return { ...defaultDesignProfile };
+  }
   try {
     const raw = JSON.parse(value) as Record<string, any>;
     const cloneTheme = raw.imported && raw.theme && typeof raw.theme === "object" ? raw.theme : null;
@@ -15033,8 +15317,16 @@ export async function getDesignProfile(storeId?: number): Promise<DesignProfile>
       raw.customColorsEnabled = true;
     }
     if (cloneTheme?.fonts && typeof cloneTheme.fonts === "object") raw.typographyId = "modern";
-    return normalizeDesignProfile(raw);
+    const profile = normalizeDesignProfile(raw);
+    const hasGenericBrand = profile.brandName.trim().toLocaleLowerCase() === "mazigho";
+    if (storeIdentity && !storeIdentity.isPlatformStore && hasGenericBrand && storeIdentity.displayName.trim()) {
+      return replaceDefaultBrandTokens(profile, storeIdentity.displayName.trim());
+    }
+    return profile;
   } catch {
+    if (storeIdentity && !storeIdentity.isPlatformStore && storeIdentity.displayName.trim()) {
+      return replaceDefaultBrandTokens({ ...defaultDesignProfile }, storeIdentity.displayName.trim());
+    }
     return { ...defaultDesignProfile };
   }
 }

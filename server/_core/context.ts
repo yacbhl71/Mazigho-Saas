@@ -3,6 +3,7 @@ import type { User } from "../../drizzle/schema";
 import { sdk } from "./sdk";
 import { getSetupStoreForOwnerPanel, getStudioSupportImpersonationTarget, getUserByOpenId, resolveStoreForHost, type StoreScope } from "../db";
 import { parseSetupStoreId, setupStoreAccessHeader } from "../../shared/setupStoreOwnerAccess";
+import { isStudioHost } from "../services/storeScope";
 
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
@@ -54,14 +55,22 @@ export async function createContext(
     }
   }
 
-  // Netlify reverse-proxies the frontend API to Railway. In that path the
-  // original customer hostname is carried by x-forwarded-host, while direct
-  // Railway requests still expose the normal Host header.
+  // The API is hosted on Railway, so req.headers.host is the Railway service
+  // hostname for cross-origin Studio requests. Resolve the platform scope from
+  // the explicitly allowlisted Studio origin in that case; never accept an
+  // arbitrary Origin as a store scope.
+  // Netlify reverse-proxies the frontend API to Railway. Preserve the original storefront host when forwarded.
   const requestHost = opts.req.headers["x-forwarded-host"] || opts.req.headers.host;
   const forwardedHost = Array.isArray(requestHost) ? requestHost[0] : requestHost;
   const explicitStoreHost = opts.req.headers["x-mazigho-store-host"];
   const requestedStoreHost = Array.isArray(explicitStoreHost) ? explicitStoreHost[0] : explicitStoreHost;
-  const scopeHost = requestedStoreHost || forwardedHost;
+  const requestOrigin = typeof opts.req.headers.origin === "string" ? opts.req.headers.origin : null;
+  const scopeHost = requestedStoreHost
+    || (forwardedHost !== opts.req.headers.host
+      ? forwardedHost
+      : requestOrigin && isStudioHost(requestOrigin)
+        ? requestOrigin
+        : opts.req.headers.host);
   const hostStore = await resolveStoreForHost(scopeHost);
   const requestedSetupStoreId = !supportStore && hostStore?.isPlatformStore
     ? parseSetupStoreId(opts.req.headers[setupStoreAccessHeader])
