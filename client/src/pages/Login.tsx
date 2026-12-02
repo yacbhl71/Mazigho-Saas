@@ -80,6 +80,7 @@ export default function Login() {
       : data.user.role === "admin"
       ? (typeof window !== "undefined" &&
          (window.location.hostname.toLowerCase().includes("studio") ||
+          window.location.hostname.toLowerCase() === "mazigho-studio-preview-2026.pages.dev" ||
           window.location.hostname.toLowerCase() === "studio.mazigho.ch" ||
           window.location.hostname.toLowerCase() === "studio.mazigho.com")
            ? "/admin/studio"

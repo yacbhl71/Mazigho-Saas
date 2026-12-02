@@ -48,12 +48,17 @@ const queryClient = new QueryClient();
 // must use their same-origin proxy so the host header survives the CDN hop;
 // Studio may continue using the configured public API origin.
 const configuredApiOrigin = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
+const currentFrontendHostname = typeof window !== "undefined" ? window.location.hostname : "";
+const isCloudflareStudioPreview = currentFrontendHostname === "mazigho-studio-preview-2026.pages.dev";
 const isPublicStorefront = typeof window !== "undefined"
-  && !["studio.mazigho.com", "studio.mazigho.ch"].includes(window.location.hostname);
+  && !["studio.mazigho.com", "studio.mazigho.ch", "mazigho-studio-preview-2026.pages.dev"].includes(currentFrontendHostname);
+const previewApiOrigin = isCloudflareStudioPreview
+  ? "https://attractive-mercy-production-0478c1eb.up.railway.app"
+  : "";
 const trpcUrl = isPublicStorefront
   ? "/api/trpc"
-  : configuredApiOrigin
-  ? `${configuredApiOrigin.replace(/\/$/, "")}/api/trpc`
+  : configuredApiOrigin || previewApiOrigin
+  ? `${(configuredApiOrigin || previewApiOrigin).replace(/\/$/, "")}/api/trpc`
   : "/api/trpc";
 
 const redirectToLoginIfUnauthorized = (error: unknown) => {
