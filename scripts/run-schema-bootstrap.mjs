@@ -59,6 +59,22 @@ const migrations = [
   ["0049_store_provisioning_payment_route", "drizzle/0049_store_provisioning_payment_route.sql"],
   ["0050_store_provisioning_launch_market", "drizzle/0050_store_provisioning_launch_market.sql"],
   ["0051_store_cms_pages", "drizzle/0051_store_cms_pages.sql"],
+  ["0052_default_byok_for_unsubscribed_stores", "drizzle/0052_default_byok_for_unsubscribed_stores.sql"],
+  ["0053_backfill_byok_store_settings", "drizzle/0053_backfill_byok_store_settings.sql"],
+  ["0054_payment_intents", "drizzle/0054_payment_intents.sql"],
+  ["0055_byok_server_cart", "drizzle/0055_byok_server_cart.sql"],
+  ["0056_byok_checkout_quote", "drizzle/0056_byok_checkout_quote.sql"],
+  ["0057_payment_journal", "drizzle/0057_payment_journal.sql"],
+  ["0058_increase_json_storage_limit", "drizzle/0058_increase_json_storage_limit.sql"],
+  ["0059_studio_visual_projects", "drizzle/0059_studio_visual_projects.sql"],
+  ["0060_studio_visual_project_categories", "drizzle/0060_studio_visual_project_categories.sql"],
+  ["0061_studio_visual_project_modes", "drizzle/0061_studio_visual_project_modes.sql"],
+  ["0062_family_site_members_announcements", "drizzle/0062_family_site_members_announcements.sql"],
+  ["0063_independent_site_builder", "drizzle/0063_independent_site_builder.sql"],
+  ["0064_independent_site_access", "drizzle/0064_independent_site_access.sql"],
+  ["0065_independent_site_forms", "drizzle/0065_independent_site_forms.sql"],
+  ["0066_independent_site_analytics", "drizzle/0066_independent_site_analytics.sql"],
+  ["0067_studio_screenshot_builder_usage", "drizzle/0067_studio_screenshot_builder_usage.sql"],
 ];
 
 const databaseUrl = process.env.DATABASE_URL?.trim();
