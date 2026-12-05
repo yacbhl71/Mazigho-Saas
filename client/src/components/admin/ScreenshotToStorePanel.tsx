@@ -57,6 +57,13 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+function friendlyGenerationError(message: string, hasDraft: boolean): string {
+  if (/quota|satur|resource_exhausted|rate limit/i.test(message)) {
+    return `Quota IA temporairement saturé. ${hasDraft ? "Votre dernier brouillon reste conservé dans GrapesJS ; aucune donnée n’a été perdue. " : "Aucun brouillon n’a été remplacé. "}Réessayez plus tard, sans cliquer plusieurs fois.`;
+  }
+  return message;
+}
+
 async function prepareOptimizedScreenshotDataUrl(file: File): Promise<string> {
   const originalDataUrl = await readFileAsDataUrl(file);
   if (typeof window === "undefined" || typeof document === "undefined") {
@@ -136,7 +143,9 @@ export function ScreenshotToStorePanel({
       void quotaQuery.refetch();
     },
     onError: error => {
-      setLocalError(error.message || "La génération depuis captures n’a pas abouti.");
+      setLocalError(
+        friendlyGenerationError(error.message || "La génération depuis captures n’a pas abouti.", Boolean(lastResult))
+      );
     },
   });
 
@@ -159,7 +168,9 @@ export function ScreenshotToStorePanel({
       }
     },
     onError: error => {
-      setLocalError(error.message || "La génération des visuels fictifs n’a pas abouti.");
+      setLocalError(
+        friendlyGenerationError(error.message || "La génération des visuels fictifs n’a pas abouti.", Boolean(lastResult))
+      );
     },
   });
 
@@ -502,7 +513,8 @@ export function ScreenshotToStorePanel({
           </div>
           <div className="rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-2 text-[11px] leading-4 text-violet-950">
             <strong>Visuels fictifs optionnels.</strong> Cette action génère des images originales à partir
-            du thème analysé, sans réutiliser les captures et sans les connecter au catalogue réel.
+            du thème analysé, sans réutiliser les captures et sans les connecter au catalogue réel. Jusqu’à
+            8 images peuvent être demandées pour une génération ; un quota saturé conserve le brouillon actuel.
           </div>
           <button
             type="button"
