@@ -12,6 +12,7 @@ import {
   resolveGeneratedVisualUrl,
   resolvePublicBaseUrlFromRequest,
 } from "./screenshotStoreVisuals";
+import { generateImage } from "../_core/imageGeneration";
 
 const blueprint = screenshotStoreBlueprintSchema.parse({
   detectedLanguage: "fr",
@@ -86,5 +87,11 @@ describe("screenshot store visual generation", () => {
     expect(result.draft.html).not.toContain("data:image");
     expect(result.draft.html).not.toContain("capture");
     expect(result.draft.containsAutoBindings).toBe(false);
+
+    const prompts = vi.mocked(generateImage).mock.calls.map(([input]) => input.prompt);
+    expect(prompts).toHaveLength(4);
+    expect(prompts.every(prompt => prompt.includes("never create a screenshot or mockup of a website"))).toBe(true);
+    expect(prompts.every(prompt => prompt.includes("navigation bar, menu, header, footer"))).toBe(true);
+    expect(prompts.some(prompt => prompt.includes("wide lifestyle or product-atmosphere scene only"))).toBe(true);
   });
 });

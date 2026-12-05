@@ -42,11 +42,11 @@ function visualPrompt(blueprint: ScreenshotStoreBlueprint, role: ScreenshotVisua
     "A fictional contemporary boutique with a warm, refined visual identity"
   );
   const palette = Object.values(blueprint.palette).join(", ");
-  const common = `Create an original fictional visual for a private storefront draft. Theme: ${theme}. Color direction: ${palette}. Style direction: ${blueprint.styleDirection}. Use no real brand, no recognizable logo, no copied reference screenshot, no interface screenshot, no readable text, no watermark. The visual must be safe as an editable placeholder and must not depict a real catalog item or real commercial offer.`;
+  const common = `Create an original standalone photograph or editorial illustration for a private storefront draft. Theme: ${theme}. Color direction: ${palette}. Style direction: ${blueprint.styleDirection}. This must be an image scene, not a design mockup: never create a screenshot or mockup of a website, web page, mobile app, online shop, dashboard, browser window, device screen, navigation bar, menu, header, footer, cards, product grid, buttons, logo, interface or readable UI text. Do not reproduce or embed any source screenshot. Use no real brand, no recognizable logo, no copied reference screenshot, no interface screenshot, no readable text, no watermark. The visual must be safe as an editable placeholder and must not depict a real catalog item or real commercial offer.`;
 
   switch (role) {
     case "hero":
-      return `${common} Create a wide editorial hero image for a website, with a clear calm area for HTML text on the left and the visual subject on the right. High-quality art direction, coherent lighting, 16:9 composition.`;
+      return `${common} Create a wide lifestyle or product-atmosphere scene only, with a clear calm area on the left and the visual subject on the right. Show physical objects, materials, landscape or a natural environment; do not show any screen, page, menu or layout. High-quality art direction, coherent lighting, 16:9 composition.`;
     case "categories":
       return `${common} Create a square atmospheric category-card image representing the store universe without text. Strong simple composition, suitable for repeating across category cards, 1:1 composition.`;
     case "products":
