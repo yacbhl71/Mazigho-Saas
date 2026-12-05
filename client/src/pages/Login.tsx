@@ -262,22 +262,26 @@ export default function Login() {
                     Connectez-vous avec cette adresse exacte pour activer ou retrouver votre accès.
                   </div>
                 )}
-                <div className="mt-6">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={googleLoading || login.isPending || firebaseLogin.isPending}
-                    onClick={handleGoogleSignIn}
-                    className="min-h-[44px] w-full cursor-pointer border-slate-300 bg-white font-semibold text-slate-800 hover:bg-slate-50"
-                  >
-                    {googleLoading ? "Connexion Google en cours..." : "Continuer avec Google"}
-                  </Button>
-                </div>
-                <div className="my-5 flex items-center gap-3 text-xs text-slate-500">
-                  <div className="h-px flex-1 bg-slate-200" />
-                  <span>ou avec vos identifiants e-mail</span>
-                  <div className="h-px flex-1 bg-slate-200" />
-                </div>
+                {!independentSiteIntent && (
+                  <>
+                    <div className="mt-6">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={googleLoading || login.isPending || firebaseLogin.isPending}
+                        onClick={handleGoogleSignIn}
+                        className="min-h-[44px] w-full cursor-pointer border-slate-300 bg-white font-semibold text-slate-800 hover:bg-slate-50"
+                      >
+                        {googleLoading ? "Connexion Google en cours..." : "Continuer avec Google"}
+                      </Button>
+                    </div>
+                    <div className="my-5 flex items-center gap-3 text-xs text-slate-500">
+                      <div className="h-px flex-1 bg-slate-200" />
+                      <span>ou avec vos identifiants e-mail</span>
+                      <div className="h-px flex-1 bg-slate-200" />
+                    </div>
+                  </>
+                )}
                 <form className="space-y-4" onSubmit={handleSubmit}>
                   <div className="space-y-1.5">
                     <Label htmlFor="login-email">{copy.email}</Label>

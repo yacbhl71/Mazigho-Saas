@@ -163,22 +163,26 @@ export default function Register() {
               Important : utilisez l’adresse e-mail invitée <strong className="text-[#40552d]">{invitedEmailHint}</strong> afin que votre invitation puisse être validée.
             </div>
           )}
-          <div className="mt-6 space-y-2.5">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={googleLoading || register.isPending || firebaseLogin.isPending}
-              onClick={handleGoogleSignIn}
-              className="w-full border-slate-300 bg-white font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              {googleLoading ? "Connexion Google en cours..." : "S’inscrire avec Google"}
-            </Button>
-          </div>
-          <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-            <div className="h-px flex-1 bg-slate-200" />
-            <span>ou avec votre e-mail</span>
-            <div className="h-px flex-1 bg-slate-200" />
-          </div>
+          {!independentSiteIntent && (
+            <>
+              <div className="mt-6 space-y-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={googleLoading || register.isPending || firebaseLogin.isPending}
+                  onClick={handleGoogleSignIn}
+                  className="w-full border-slate-300 bg-white font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  {googleLoading ? "Connexion Google en cours..." : "S’inscrire avec Google"}
+                </Button>
+              </div>
+              <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
+                <div className="h-px flex-1 bg-slate-200" />
+                <span>ou avec votre e-mail</span>
+                <div className="h-px flex-1 bg-slate-200" />
+              </div>
+            </>
+          )}
           <form className="space-y-5" onSubmit={handleSubmit}><div className="space-y-2"><Label htmlFor="register-name">{copy.register.name}</Label><Input id="register-name" value={name} onChange={event => setName(event.target.value)} autoComplete="name" required minLength={2} /></div><div className="space-y-2"><Label htmlFor="register-email">{copy.email}</Label><Input id="register-email" type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" placeholder="vous@exemple.ch" required /></div><div className="space-y-2"><Label htmlFor="register-password">{copy.password}</Label><div className="relative"><Input id="register-password" type={showPassword ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} autoComplete="new-password" minLength={8} required className="pr-11" /><button type="button" onClick={() => setShowPassword(value => !value)} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-gray-500 hover:text-gray-800" aria-label={showPassword ? copy.hidePassword : copy.showPassword}>{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div><p className="text-xs text-gray-500">{copy.register.passwordHint}</p></div><div className="space-y-2"><Label htmlFor="register-confirmation">{copy.register.confirmPassword}</Label><Input id="register-confirmation" type={showPassword ? "text" : "password"} value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="new-password" minLength={8} required /></div><Button type="submit" disabled={register.isPending} className="w-full text-white" style={{ backgroundColor: independentSiteIntent ? "#4d6632" : palette.accent }}>{register.isPending ? copy.register.submitting : independentSiteIntent ? "Créer mon accès et revenir à l’invitation" : storeProjectIntent ? "Continuer mon projet de boutique" : copy.register.submit}</Button></form>
           <p className="mt-6 text-center text-sm text-gray-600">{copy.register.haveAccount} <Link href={loginHref} className="font-semibold underline-offset-2 hover:underline" style={{ color: independentSiteIntent ? "#4d6632" : palette.accent }}>{independentSiteIntent ? "Se connecter sur /connexion-administration" : copy.register.login}</Link></p></CardContent></Card><div className="mt-7 flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-left"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-green-700" /><p className="text-sm text-green-900">{independentSiteIntent ? "Votre compte donne uniquement accès au site indépendant auquel vous avez été invité." : copy.register.security}</p></div></div></section>
       </main>
