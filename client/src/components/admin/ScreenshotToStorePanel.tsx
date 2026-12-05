@@ -27,6 +27,7 @@ export interface OpenScreenshotDraftPayload {
   css: string;
   fullDocumentHtml: string;
   fontUrls: string[];
+  referenceImages?: Array<{ role: ScreenshotRole; dataUrl: string; alt: string }>;
 }
 
 interface ScreenshotToStorePanelProps {
@@ -110,9 +111,11 @@ export function ScreenshotToStorePanel({
   const [lastResult, setLastResult] = useState<{
     analysis: ScreenshotStoreBlueprint;
     draft: GeneratedScreenshotDraft;
+    referenceImages: Array<{ role: ScreenshotRole; dataUrl: string; alt: string }>;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const previewUrlsRef = useRef<Set<string>>(new Set());
+  const pendingReferenceImagesRef = useRef<Array<{ role: ScreenshotRole; dataUrl: string; alt: string }>>([]);
 
   const quotaQuery = trpc.admin.studio.getScreenshotBuilderQuota.useQuery(undefined, {
     refetchOnWindowFocus: false,
@@ -124,6 +127,7 @@ export function ScreenshotToStorePanel({
       setLastResult({
         analysis: result.analysis,
         draft: result.draft,
+        referenceImages: pendingReferenceImagesRef.current,
       });
       onOpenDraft({
         format: result.draft.format,
@@ -132,6 +136,7 @@ export function ScreenshotToStorePanel({
         css: result.draft.css,
         fullDocumentHtml: result.draft.fullDocumentHtml,
         fontUrls: result.draft.fontUrls,
+        referenceImages: pendingReferenceImagesRef.current,
       });
       void quotaQuery.refetch();
     },
@@ -236,6 +241,12 @@ export function ScreenshotToStorePanel({
           dataUrl: await prepareOptimizedScreenshotDataUrl(item.file),
         }))
       );
+      const referenceImages = encoded.map((item, index) => ({
+        role: item.role,
+        dataUrl: item.dataUrl,
+        alt: `Capture de référence ${index + 1} (${ROLE_LABELS[item.role]})`,
+      }));
+      pendingReferenceImagesRef.current = referenceImages;
       generateMutation.mutate({
         storeId: selectedStoreId,
         outputFormat,
@@ -253,14 +264,15 @@ export function ScreenshotToStorePanel({
 
   const reopenInFormat = (targetFormat: ScreenshotOutputFormat) => {
     if (!lastResult) return;
-    onOpenDraft({
+      onOpenDraft({
       format: targetFormat,
       placement,
       html: lastResult.draft.html,
       css: lastResult.draft.css,
-      fullDocumentHtml: lastResult.draft.fullDocumentHtml,
-      fontUrls: lastResult.draft.fontUrls,
-    });
+        fullDocumentHtml: lastResult.draft.fullDocumentHtml,
+        fontUrls: lastResult.draft.fontUrls,
+        referenceImages: lastResult.referenceImages,
+      });
     if (targetFormat === "document") {
       onOpenCodeEditorTab();
     }
