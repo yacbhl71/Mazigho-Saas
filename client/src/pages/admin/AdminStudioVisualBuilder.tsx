@@ -122,63 +122,6 @@ function splitCustomCodeSource(source: string): { html: string; css: string } {
   return { html, css: styles.join("\n\n").trim() };
 }
 
-function injectScreenshotReferenceImages(
-  source: string,
-  referenceImages: OpenScreenshotDraftPayload["referenceImages"]
-): string {
-  if (!referenceImages?.length) return source;
-  const escapeAttribute = (value: string) => value.replace(/[&<>"']/g, character => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[character] || "");
-  const seenDataUrls = new Set<string>();
-  const safeImages = referenceImages
-    .filter(image => /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(image.dataUrl))
-    .slice(0, 4)
-    .map(image => ({
-      ...image,
-      dataUrl: image.dataUrl.replace(/[\r\n\s]+/g, ""),
-      alt: escapeAttribute(String(image.alt || "Capture de référence").slice(0, 120)),
-    }))
-    .filter(image => {
-      if (seenDataUrls.has(image.dataUrl)) return false;
-      seenDataUrls.add(image.dataUrl);
-      return true;
-    });
-  if (!safeImages.length) return source;
-  const imageMarkup = (image: (typeof safeImages)[number], className: string) => {
-    const height = className.includes("hero") ? "320px" : className.includes("category") ? "150px" : "220px";
-    return `<img class="${className}" src="${image.dataUrl}" alt="${image.alt}" loading="lazy" decoding="async" style="display:block;width:100%;height:${height} !important;max-height:${height} !important;min-height:0 !important;object-fit:cover;object-position:center;border-radius:inherit;" />`;
-  };
-
-  let output = source;
-  const hero = safeImages.find(image => image.role === "homepage");
-  if (hero) {
-    output = output.replace(
-      /<div class="mz-ss-media-placeholder">[\s\S]*?<\/div>/i,
-      imageMarkup(hero, "mz-ss-reference-image mz-ss-reference-hero")
-    );
-  }
-  const catalogImages = safeImages.filter(image => image.role === "catalog");
-  let categoryIndex = 0;
-  output = output.replace(
-    /<div class="mz-ss-card-media mz-ss-card-media-cat"[^>]*>[\s\S]*?<\/div>/gi,
-    match => {
-      const image = catalogImages[categoryIndex++];
-      return image ? imageMarkup(image, "mz-ss-reference-image mz-ss-reference-category") : match;
-    }
-  );
-  const productImages = safeImages.filter(image => image.role === "product" || image.role === "detail");
-  let productIndex = 0;
-  output = output.replace(
-    /<div class="mz-ss-card-media mz-ss-card-media-prod"[^>]*>[\s\S]*?<\/div>/gi,
-    match => {
-      const image = productImages[productIndex++];
-      return image ? imageMarkup(image, "mz-ss-reference-image mz-ss-reference-product") : match;
-    }
-  );
-  return output;
-}
-
 function composeCustomCodeSource(html: string, css: string, mode: CustomCodeMode): string {
   const cleanHtml = html.trim();
   const style = css.trim() ? `<style>${css.trim()}</style>` : "";
@@ -1947,7 +1890,7 @@ export default function AdminStudioVisualBuilder() {
     }
 
     if (payload.format === "document") {
-      const source = injectScreenshotReferenceImages(payload.fullDocumentHtml, payload.referenceImages);
+      const source = payload.fullDocumentHtml;
       const split = splitCustomCodeSource(source);
       const srcdoc = buildCustomCodeSrcdoc(source, false, "document");
       const componentDef = {
@@ -1989,9 +1932,7 @@ export default function AdminStudioVisualBuilder() {
       setCustomCodeMode("document");
       setCustomCodeAllowScripts(false);
     } else {
-      const sanitizedHtml = sanitizeImportedVisualHtml(
-        injectScreenshotReferenceImages(payload.html, payload.referenceImages)
-      );
+      const sanitizedHtml = sanitizeImportedVisualHtml(payload.html);
       const sanitizedCss = sanitizeImportedVisualCss(payload.css);
       const mergedCss = [responsiveEditorCssWithAnimations, sanitizedHtml.extractedCss, sanitizedCss.css]
         .filter(Boolean)
