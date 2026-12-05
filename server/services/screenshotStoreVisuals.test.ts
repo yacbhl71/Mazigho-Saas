@@ -7,7 +7,11 @@ vi.mock("../_core/imageGeneration", () => ({
   })),
 }));
 
-import { generateScreenshotStoreVisuals, resolveGeneratedVisualUrl } from "./screenshotStoreVisuals";
+import {
+  generateScreenshotStoreVisuals,
+  resolveGeneratedVisualUrl,
+  resolvePublicBaseUrlFromRequest,
+} from "./screenshotStoreVisuals";
 
 const blueprint = screenshotStoreBlueprintSchema.parse({
   detectedLanguage: "fr",
@@ -50,6 +54,24 @@ describe("screenshot store visual generation", () => {
     expect(resolveGeneratedVisualUrl("//untrusted.example.test/image.jpg", {
       MAZIGHO_PUBLIC_URL: "https://staging.example.test",
     })).toBeNull();
+  });
+
+  it("derives a safe public base URL from the forwarded staging request host", () => {
+    expect(
+      resolvePublicBaseUrlFromRequest({
+        protocol: "http",
+        headers: {
+          host: "mazigho-saas-staging-screenshot-builder.up.railway.app",
+          "x-forwarded-proto": "https",
+        },
+      })
+    ).toBe("https://mazigho-saas-staging-screenshot-builder.up.railway.app");
+    expect(
+      resolvePublicBaseUrlFromRequest({
+        protocol: "https",
+        headers: { host: "https://untrusted.example.test" },
+      })
+    ).toBeNull();
   });
 
   it("injects generated visuals into placeholders without source screenshots or auto commerce bindings", async () => {

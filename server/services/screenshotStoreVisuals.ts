@@ -20,6 +20,11 @@ export type ScreenshotVisualGenerationResult = {
   failedRoles: ScreenshotVisualRole[];
 };
 
+type PublicRequestLike = {
+  protocol?: string;
+  headers?: Record<string, string | string[] | undefined>;
+};
+
 const VISUAL_ROLE_ORDER: ScreenshotVisualRole[] = ["hero", "categories", "products", "editorial"];
 
 function cleanPromptPart(value: string, fallback: string): string {
@@ -69,6 +74,21 @@ export function resolveGeneratedVisualUrl(
   }
 }
 
+export function resolvePublicBaseUrlFromRequest(request: PublicRequestLike): string | null {
+  const rawHost = request.headers?.host;
+  const host = Array.isArray(rawHost) ? rawHost[0] : rawHost;
+  if (!host || !/^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host)) return null;
+
+  const forwardedProtocol = request.headers?.["x-forwarded-proto"];
+  const protocolValue = Array.isArray(forwardedProtocol) ? forwardedProtocol[0] : forwardedProtocol;
+  const protocol = String(protocolValue || request.protocol || "https")
+    .split(",", 1)[0]
+    .trim()
+    .toLowerCase();
+  if (protocol !== "https" && protocol !== "http") return null;
+  return `${protocol}://${host}`;
+}
+
 function escapeHtmlAttribute(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -90,7 +110,8 @@ function injectImageIntoFirstPlaceholder(
 
 export async function generateScreenshotStoreVisuals(
   blueprint: ScreenshotStoreBlueprint,
-  outputFormat: ScreenshotOutputFormat
+  outputFormat: ScreenshotOutputFormat,
+  publicBaseUrl?: string | null
 ): Promise<ScreenshotVisualGenerationResult> {
   const baseDraft = buildDraftFromScreenshotBlueprint(blueprint, outputFormat);
   const settled = await Promise.allSettled(
@@ -99,7 +120,10 @@ export async function generateScreenshotStoreVisuals(
         prompt: visualPrompt(blueprint, role),
         quality: "medium",
       });
-      const url = resolveGeneratedVisualUrl(generated.url);
+      const url = resolveGeneratedVisualUrl(generated.url, {
+        ...process.env,
+        ...(publicBaseUrl ? { MAZIGHO_PUBLIC_URL: publicBaseUrl } : {}),
+      });
       if (!url) throw new Error(`Le service visuel n’a pas retourné d’URL sûre pour ${role}.`);
       return { role, url, generated: true as const };
     })

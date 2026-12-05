@@ -62,7 +62,10 @@ import {
   getScreenshotBuilderRuntimeConfig,
   resolveAuthorizedVisionModel,
 } from "./services/screenshotStoreGenerator";
-import { generateScreenshotStoreVisuals } from "./services/screenshotStoreVisuals";
+import {
+  generateScreenshotStoreVisuals,
+  resolvePublicBaseUrlFromRequest,
+} from "./services/screenshotStoreVisuals";
 
 /** Supplier imports are a Pro benefit unless Studio explicitly grants one client store. */
 async function assertDropshippingAccess(storeId: number | undefined) {
@@ -3251,7 +3254,11 @@ export const adminRouter = router({
       }
 
       try {
-        const result = await generateScreenshotStoreVisuals(input.blueprint, input.outputFormat);
+        const result = await generateScreenshotStoreVisuals(
+          input.blueprint,
+          input.outputFormat,
+          resolvePublicBaseUrlFromRequest(ctx.req)
+        );
         logAudit(ctx, {
           action: "studio.visual_builder.screenshot_draft.visuals.generate",
           entityType: input.storeId ? "store" : "studio",
