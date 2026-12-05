@@ -548,6 +548,116 @@ export interface GenerateStoreDraftFromScreenshotsResult {
   autoCommerceBound: false;
 }
 
+type UnknownRecord = Record<string, unknown>;
+
+function recordOf(value: unknown): UnknownRecord {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as UnknownRecord) : {};
+}
+
+function textOf(value: unknown, fallback: string, max: number): string {
+  const text = String(value ?? "").replace(/\s+/g, " ").trim();
+  return (text || fallback).slice(0, max);
+}
+
+function enumOf<T extends string>(value: unknown, aliases: Record<string, T>, fallback: T): T {
+  return aliases[String(value ?? "").trim().toLowerCase()] ?? fallback;
+}
+
+function hexOf(value: unknown, fallback: string): string {
+  const text = String(value ?? "").trim();
+  return /^#[0-9a-f]{6}$/i.test(text) ? text : fallback;
+}
+
+export function normalizeScreenshotBlueprintPayload(raw: unknown): ScreenshotStoreBlueprint {
+  const input = recordOf(raw);
+  const palette = recordOf(input.palette ?? input.colors);
+  const rawNavigation = Array.isArray(input.navigationLabels)
+    ? input.navigationLabels
+    : Array.isArray(input.navigation)
+      ? input.navigation
+      : [];
+  const navigation = rawNavigation.map((entry: unknown) =>
+    textOf(recordOf(entry).label ?? entry, "", 36)
+  ).filter(Boolean).slice(0, 6);
+  while (navigation.length < 2) navigation.push(navigation.length === 0 ? "Accueil" : "Collections");
+
+  const itemsOf = (section: UnknownRecord): UnknownRecord[] => {
+    const rawItems = Array.isArray(section.items) ? section.items : Array.isArray(section.cards) ? section.cards : [];
+    return rawItems.slice(0, 6).map((rawItem, index) => {
+      const item = recordOf(rawItem);
+      const variants = Array.isArray(item.variantPlaceholderLabels)
+        ? item.variantPlaceholderLabels
+        : Array.isArray(item.variants) ? item.variants : [];
+      return {
+        label: textOf(item.label ?? item.title ?? item.name, `Article démo ${String(index + 1).padStart(2, "0")}`, 80),
+        subtitle: textOf(item.subtitle ?? item.description, "Contenu fictif éditable dans MAZIGHO Studio.", 160),
+        badge: textOf(item.badge, "", 40),
+        fictionalPriceLabel: textOf(item.fictionalPriceLabel ?? item.price, "", 32),
+        fictionalCompareAtLabel: textOf(item.fictionalCompareAtLabel ?? item.compareAt, "", 32),
+        hasVariantSelector: Boolean(item.hasVariantSelector ?? item.hasVariants),
+        variantPlaceholderLabels: variants.map(entry => textOf(recordOf(entry).label ?? entry, "Option démo", 32)).filter(Boolean).slice(0, 5),
+        ctaLabel: textOf(item.ctaLabel ?? item.cta, "Découvrir", 48),
+        suggestedAction: enumOf(item.suggestedAction ?? item.action, {
+          "open_cart": "open-cart", "open-cart": "open-cart", "open_checkout": "open-checkout", "open-checkout": "open-checkout",
+          "add_to_cart": "add-to-cart", "add-to-cart": "add-to-cart", "view_product": "view-product", "view-product": "view-product",
+          "select_variant": "select-variant", "select-variant": "select-variant", none: "none",
+        }, "none"),
+      };
+    });
+  };
+
+  const sections = (Array.isArray(input.sections) ? input.sections : Array.isArray(input.blocks) ? input.blocks : [])
+    .map((rawSection, index): UnknownRecord => {
+      const section = recordOf(rawSection);
+      const rawColumns = Number(section.columns ?? section.columnCount ?? 3);
+      return {
+        id: textOf(section.id ?? section.slug, `section-${index + 1}`, 48),
+        type: enumOf(section.type ?? section.kind, {
+          announcement: "announcement-bar", topbar: "announcement-bar", "announcement-bar": "announcement-bar",
+          navigation: "header", nav: "header", header: "header", banner: "hero", hero: "hero",
+          "category-grid": "categories-grid", categories: "categories-grid", "categories-grid": "categories-grid",
+          "product-grid": "featured-products", products: "featured-products", "featured-products": "featured-products",
+          editorial: "editorial-story", story: "editorial-story", "editorial-story": "editorial-story",
+          benefits: "benefits-bar", "benefits-bar": "benefits-bar", reviews: "testimonials", testimonials: "testimonials",
+          newsletter: "newsletter", footer: "footer",
+        }, "hero"),
+        eyebrow: textOf(section.eyebrow ?? section.kicker, "", 80),
+        title: textOf(section.title ?? section.heading, "", 140),
+        subtitle: textOf(section.subtitle ?? section.description, "", 320),
+        alignment: enumOf(section.alignment ?? section.align, { left: "left", center: "center", split: "split", right: "split" }, "left"),
+        tone: enumOf(section.tone ?? section.background, { light: "light", surface: "surface", dark: "dark", accent: "accent", neutral: "surface", warm: "light" }, "light"),
+        columns: Number.isFinite(rawColumns) ? Math.max(1, Math.min(4, Math.round(rawColumns))) : 3,
+        primaryCtaLabel: textOf(section.primaryCtaLabel ?? section.cta, "", 48),
+        secondaryCtaLabel: textOf(section.secondaryCtaLabel, "", 48),
+        suggestedZone: enumOf(section.suggestedZone ?? section.commerceZone, { categories: "shop-categories", "shop-categories": "shop-categories", products: "shop-products", "shop-products": "shop-products", featured: "shop-featured-products", "shop-featured-products": "shop-featured-products", none: "none" }, "none"),
+        items: itemsOf(section),
+      };
+    });
+  for (const fallback of [{ id: "header", type: "header" }, { id: "hero", type: "hero" }, { id: "footer", type: "footer" }]) {
+    if (sections.length >= 3) break;
+    sections.push({ ...fallback, eyebrow: "", title: "", subtitle: "", alignment: "left", tone: "light", columns: 3, primaryCtaLabel: "", secondaryCtaLabel: "", suggestedZone: "none", items: [] });
+  }
+
+  return {
+    detectedLanguage: enumOf(input.detectedLanguage ?? input.language, { "fr-fr": "fr", fr: "fr", en: "en", de: "de", it: "it", es: "es", ar: "ar" }, "fr"),
+    styleDirection: enumOf(input.styleDirection ?? input.style, { contemporary: "modern-retail", "modern-retail": "modern-retail", minimal: "minimal", editorial: "editorial", luxury: "luxury", elegant: "luxury", craft: "craft", bold: "bold" }, "modern-retail"),
+    pageKind: enumOf(input.pageKind ?? input.pageType, { category: "catalog-landing", catalog: "catalog-landing", "catalog-landing": "catalog-landing", homepage: "storefront-home", home: "storefront-home", "storefront-home": "storefront-home", brand: "brand-showcase", "brand-showcase": "brand-showcase" }, "catalog-landing"),
+    fictionalBrandName: textOf(input.fictionalBrandName ?? input.brandName ?? input.brand, "Atelier Exemple", 80),
+    fictionalTagline: textOf(input.fictionalTagline ?? input.tagline, "Brouillon visuel fictif à personnaliser.", 180),
+    layoutSummary: textOf(input.layoutSummary ?? input.summary, "Structure visuelle fictive inspirée de la capture.", 400),
+    navigationLabels: navigation,
+    hasCartCounter: input.hasCartCounter === undefined ? true : Boolean(input.hasCartCounter),
+    fontPairing: enumOf(input.fontPairing ?? input.typography, { serif: "editorial-serif", "editorial-serif": "editorial-serif", sans: "modern-sans", "modern-sans": "modern-sans", "luxury-contrast": "luxury-contrast", "warm-humanist": "warm-humanist", "clean-geometric": "clean-geometric" }, "modern-sans"),
+    cardRadius: enumOf(input.cardRadius ?? input.radius, { sharp: "sharp", soft: "soft", rounded: "rounded", pill: "pill" }, "soft"),
+    palette: {
+      background: hexOf(palette.background, "#faf8f5"), surface: hexOf(palette.surface, "#ffffff"), text: hexOf(palette.text, "#172033"),
+      mutedText: hexOf(palette.mutedText ?? palette.muted, "#5b6470"), primary: hexOf(palette.primary, "#172033"), accent: hexOf(palette.accent, "#9b563e"), border: hexOf(palette.border, "#e5ddd2"),
+    },
+    sections: sections as ScreenshotStoreBlueprint["sections"],
+    designNotes: Array.isArray(input.designNotes) ? input.designNotes.map(note => textOf(note, "", 180)).filter(Boolean).slice(0, 6) : [],
+  };
+}
+
 export async function generateStoreDraftFromScreenshots(
   input: {
     screenshots: Array<{ dataUrl: string; role: ScreenshotRole }>;
@@ -586,7 +696,7 @@ export async function generateStoreDraftFromScreenshots(
       );
     }
 
-    const blueprintResult = screenshotStoreBlueprintSchema.safeParse(parsedJson);
+    const blueprintResult = screenshotStoreBlueprintSchema.safeParse(normalizeScreenshotBlueprintPayload(parsedJson));
     if (!blueprintResult.success) {
       throw new ScreenshotStoreGeneratorError(
         "UPSTREAM_INVALID_JSON",

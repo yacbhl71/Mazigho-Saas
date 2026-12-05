@@ -15,6 +15,7 @@ import {
   generateStoreDraftFromScreenshots,
   getScreenshotBuilderRuntimeConfig,
   isDeprecatedVisionModel,
+  normalizeScreenshotBlueprintPayload,
   resetScreenshotBuilderBurstLimitForTests,
   resolveAuthorizedVisionModel,
 } from "./services/screenshotStoreGenerator";
@@ -359,6 +360,42 @@ describe("screenshot-to-store Railway model policy, binary security and burst li
     // Buffer was zeroed in finally block
     expect(capturedBuffer).not.toBeNull();
     expect(Array.from(capturedBuffer!).every(byte => byte === 0)).toBe(true);
+  });
+
+  it("normalizes close Gemini blueprint variants before strict validation", () => {
+    const normalized = normalizeScreenshotBlueprintPayload({
+      detectedLanguage: "fr-FR",
+      styleDirection: "contemporary",
+      pageKind: "category",
+      fictionalBrandName: "",
+      layoutSummary: "",
+      navigationLabels: ["Accueil"],
+      palette: {
+        background: "rgb(255,255,255)",
+        surface: "#ffffff",
+        text: "#172033",
+        mutedText: "#5b6470",
+        primary: "#172033",
+        accent: "#9b563e",
+        border: "#e5ddd2",
+      },
+      sections: [
+        {
+          id: "categories",
+          type: "category-grid",
+          alignment: "right",
+          tone: "warm",
+          columns: "3",
+          items: [],
+        },
+      ],
+    });
+
+    expect(screenshotStoreBlueprintSchema.safeParse(normalized).success).toBe(true);
+    expect(normalized.pageKind).toBe("catalog-landing");
+    expect(normalized.sections.length).toBeGreaterThanOrEqual(3);
+    expect(normalized.sections[0]?.type).toBe("categories-grid");
+    expect(normalized.navigationLabels.length).toBeGreaterThanOrEqual(2);
   });
 
   it("enforces burst rate limiting (3 requests per 10 minutes per operator)", () => {
