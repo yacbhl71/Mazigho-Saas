@@ -12,6 +12,7 @@ export type GeneratedScreenshotVisual = {
   role: ScreenshotVisualRole;
   url: string;
   generated: true;
+  slot?: number;
 };
 
 export type ScreenshotVisualGenerationResult = {
@@ -27,6 +28,12 @@ type PublicRequestLike = {
 
 const VISUAL_ROLE_ORDER: ScreenshotVisualRole[] = ["hero", "categories", "products", "editorial"];
 
+type VisualGenerationTask = {
+  role: ScreenshotVisualRole;
+  slot?: number;
+  focus?: string;
+};
+
 function cleanPromptPart(value: string, fallback: string): string {
   const cleaned = String(value || "")
     .replace(/[\u0000-\u001F\u007F]/g, " ")
@@ -36,13 +43,18 @@ function cleanPromptPart(value: string, fallback: string): string {
   return cleaned || fallback;
 }
 
-function visualPrompt(blueprint: ScreenshotStoreBlueprint, role: ScreenshotVisualRole): string {
+function visualPrompt(
+  blueprint: ScreenshotStoreBlueprint,
+  role: ScreenshotVisualRole,
+  focus?: string
+): string {
   const theme = cleanPromptPart(
     `${blueprint.fictionalBrandName}. ${blueprint.fictionalTagline}. ${blueprint.layoutSummary}. ${blueprint.designNotes.join(" ")}`,
     "A fictional contemporary boutique with a warm, refined visual identity"
   );
   const palette = Object.values(blueprint.palette).join(", ");
-  const common = `Create an original standalone photograph or editorial illustration for a private storefront draft. Theme: ${theme}. Color direction: ${palette}. Style direction: ${blueprint.styleDirection}. This must be an image scene, not a design mockup: never create a screenshot or mockup of a website, web page, mobile app, online shop, dashboard, browser window, device screen, navigation bar, menu, header, footer, cards, product grid, buttons, logo, interface or readable UI text. Do not reproduce or embed any source screenshot. Use no real brand, no recognizable logo, no copied reference screenshot, no interface screenshot, no readable text, no watermark. The visual must be safe as an editable placeholder and must not depict a real catalog item or real commercial offer.`;
+  const focusText = focus ? ` Specific visual focus: ${cleanPromptPart(focus, "an original thematic variation")}.` : "";
+  const common = `Create an original standalone photograph or editorial illustration for a private storefront draft. Theme: ${theme}.${focusText} Color direction: ${palette}. Style direction: ${blueprint.styleDirection}. This must be an image scene, not a design mockup: never create a screenshot or mockup of a website, web page, mobile app, online shop, dashboard, browser window, device screen, navigation bar, menu, header, footer, cards, product grid, buttons, logo, interface or readable UI text. Do not reproduce or embed any source screenshot. Use no real brand, no recognizable logo, no copied reference screenshot, no interface screenshot, no readable text, no watermark. The visual must be safe as an editable placeholder and must not depict a real catalog item or real commercial offer.`;
 
   switch (role) {
     case "hero":
@@ -93,19 +105,48 @@ function escapeHtmlAttribute(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function injectImageIntoFirstPlaceholder(
+function injectImagesIntoPlaceholders(
   html: string,
   selector: string,
-  url: string,
+  urls: string[],
   alt: string,
-  repeat = false,
-  mediaRole = selector
+  mediaRole: string,
+  repeat = false
 ): string {
-  const escapedUrl = escapeHtmlAttribute(url);
   const escapedAlt = escapeHtmlAttribute(alt);
-  const image = `<img src="${escapedUrl}" alt="${escapedAlt}" data-mazigho-media-role="screenshot-${mediaRole}" style="display:block;width:100%;height:100%;min-height:inherit;object-fit:cover" />`;
+  let index = 0;
   const pattern = new RegExp(`(<[^>]*class="[^"]*${selector}[^"]*"[^>]*>)([\\s\\S]*?)(</(?:div|article)>)`, repeat ? "g" : "");
-  return html.replace(pattern, (_match, opening, _content, closing) => `${opening}${image}${closing}`);
+  return html.replace(pattern, (_match, opening, _content, closing) => {
+    const url = urls[index] || urls[0];
+    index += 1;
+    if (!url) return `${opening}${_content}${closing}`;
+    const escapedUrl = escapeHtmlAttribute(url);
+    const image = `<img src="${escapedUrl}" alt="${escapedAlt}" data-mazigho-media-role="screenshot-${mediaRole}" style="display:block;width:100%;height:100%;min-height:inherit;object-fit:cover" />`;
+    return `${opening}${image}${closing}`;
+  });
+}
+
+function visualGenerationTasks(blueprint: ScreenshotStoreBlueprint): VisualGenerationTask[] {
+  const categorySection = blueprint.sections.find(section => section.type === "categories-grid");
+  const productSection = blueprint.sections.find(section => section.type === "featured-products");
+  const categories = (categorySection?.items ?? []).slice(0, 3).map((item, slot) => ({
+    role: "categories" as const,
+    slot,
+    focus: item.label,
+  }));
+  const products = (productSection?.items ?? []).slice(0, 3).map((item, slot) => ({
+    role: "products" as const,
+    slot,
+    focus: item.label,
+  }));
+  while (categories.length < 3) categories.push({ role: "categories", slot: categories.length, focus: `category universe ${categories.length + 1}` });
+  while (products.length < 3) products.push({ role: "products", slot: products.length, focus: `fictional product still life ${products.length + 1}` });
+  return [
+    { role: "hero", focus: blueprint.fictionalTagline },
+    ...categories,
+    ...products,
+    { role: "editorial", focus: "the brand story and material atmosphere" },
+  ];
 }
 
 export async function generateScreenshotStoreVisuals(
@@ -114,42 +155,40 @@ export async function generateScreenshotStoreVisuals(
   publicBaseUrl?: string | null
 ): Promise<ScreenshotVisualGenerationResult> {
   const baseDraft = buildDraftFromScreenshotBlueprint(blueprint, outputFormat);
+  const tasks = visualGenerationTasks(blueprint);
   const settled = await Promise.allSettled(
-    VISUAL_ROLE_ORDER.map(async role => {
+    tasks.map(async task => {
       const generated = await generateImage({
-        prompt: visualPrompt(blueprint, role),
+        prompt: visualPrompt(blueprint, task.role, task.focus),
         quality: "medium",
       });
       const url = resolveGeneratedVisualUrl(generated.url, {
         ...process.env,
         ...(publicBaseUrl ? { MAZIGHO_PUBLIC_URL: publicBaseUrl } : {}),
       });
-      if (!url) throw new Error(`Le service visuel n’a pas retourné d’URL sûre pour ${role}.`);
-      return { role, url, generated: true as const };
+      if (!url) throw new Error(`Le service visuel n’a pas retourné d’URL sûre pour ${task.role}.`);
+      return { ...task, url, generated: true as const };
     })
   );
 
   const visuals: GeneratedScreenshotVisual[] = [];
   const failedRoles: ScreenshotVisualRole[] = [];
+  const failedRoleSet = new Set<ScreenshotVisualRole>();
   for (let index = 0; index < settled.length; index += 1) {
     const result = settled[index];
-    const role = VISUAL_ROLE_ORDER[index];
+    const role = tasks[index].role;
     if (result.status === "fulfilled") visuals.push(result.value);
-    else failedRoles.push(role);
+    else failedRoleSet.add(role);
   }
+  failedRoles.push(...VISUAL_ROLE_ORDER.filter(role => failedRoleSet.has(role)));
+
+  const urlsFor = (role: ScreenshotVisualRole) => visuals.filter(visual => visual.role === role).map(visual => visual.url);
 
   let html = baseDraft.html;
-  for (const visual of visuals) {
-    if (visual.role === "hero") {
-      html = injectImageIntoFirstPlaceholder(html, "mz-ss-hero-visual", visual.url, "Visuel hero fictif généré", false, "hero");
-    } else if (visual.role === "categories") {
-      html = injectImageIntoFirstPlaceholder(html, "mz-ss-card-media-cat", visual.url, "Visuel de catégorie fictif généré", true, "categories");
-    } else if (visual.role === "products") {
-      html = injectImageIntoFirstPlaceholder(html, "mz-ss-card-media-prod", visual.url, "Visuel produit fictif généré", true, "products");
-    } else {
-      html = injectImageIntoFirstPlaceholder(html, "mz-ss-story-media", visual.url, "Visuel éditorial fictif généré", false, "editorial");
-    }
-  }
+  html = injectImagesIntoPlaceholders(html, "mz-ss-hero-visual", urlsFor("hero"), "Visuel hero fictif généré", "hero");
+  html = injectImagesIntoPlaceholders(html, "mz-ss-card-media-cat", urlsFor("categories"), "Visuel de catégorie fictif généré", "categories", true);
+  html = injectImagesIntoPlaceholders(html, "mz-ss-card-media-prod", urlsFor("products"), "Visuel produit fictif généré", "products", true);
+  html = injectImagesIntoPlaceholders(html, "mz-ss-story-media", urlsFor("editorial"), "Visuel éditorial fictif généré", "editorial");
 
   const draft: GeneratedScreenshotDraft = {
     ...baseDraft,

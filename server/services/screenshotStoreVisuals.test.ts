@@ -78,7 +78,7 @@ describe("screenshot store visual generation", () => {
   it("injects generated visuals into placeholders without source screenshots or auto commerce bindings", async () => {
     const result = await generateScreenshotStoreVisuals(blueprint, "fragment");
 
-    expect(result.visuals).toHaveLength(4);
+    expect(result.visuals).toHaveLength(8);
     expect(result.failedRoles).toEqual([]);
     expect(result.draft.html).toContain("data-mazigho-media-role=\"screenshot-hero\"");
     expect(result.draft.html).toContain("data-mazigho-media-role=\"screenshot-categories\"");
@@ -89,7 +89,7 @@ describe("screenshot store visual generation", () => {
     expect(result.draft.containsAutoBindings).toBe(false);
 
     const prompts = vi.mocked(generateImage).mock.calls.map(([input]) => input.prompt);
-    expect(prompts).toHaveLength(4);
+    expect(prompts).toHaveLength(8);
     expect(prompts.every(prompt => prompt.includes("never create a screenshot or mockup of a website"))).toBe(true);
     expect(prompts.every(prompt => prompt.includes("navigation bar, menu, header, footer"))).toBe(true);
     expect(prompts.some(prompt => prompt.includes("wide lifestyle or product-atmosphere scene only"))).toBe(true);
