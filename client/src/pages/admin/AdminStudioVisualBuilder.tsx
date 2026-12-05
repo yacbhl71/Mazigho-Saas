@@ -130,6 +130,7 @@ function injectScreenshotReferenceImages(
   const escapeAttribute = (value: string) => value.replace(/[&<>"']/g, character => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[character] || "");
+  const seenDataUrls = new Set<string>();
   const safeImages = referenceImages
     .filter(image => /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(image.dataUrl))
     .slice(0, 4)
@@ -137,7 +138,12 @@ function injectScreenshotReferenceImages(
       ...image,
       dataUrl: image.dataUrl.replace(/[\r\n\s]+/g, ""),
       alt: escapeAttribute(String(image.alt || "Capture de référence").slice(0, 120)),
-    }));
+    }))
+    .filter(image => {
+      if (seenDataUrls.has(image.dataUrl)) return false;
+      seenDataUrls.add(image.dataUrl);
+      return true;
+    });
   if (!safeImages.length) return source;
   const imageMarkup = (image: (typeof safeImages)[number], className: string) =>
     `<img class="${className}" src="${image.dataUrl}" alt="${image.alt}" loading="lazy" decoding="async" style="display:block;width:100%;height:100%;min-height:inherit;object-fit:cover;object-position:center;border-radius:inherit;" />`;
