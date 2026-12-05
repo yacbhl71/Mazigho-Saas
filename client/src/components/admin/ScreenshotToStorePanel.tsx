@@ -140,6 +140,29 @@ export function ScreenshotToStorePanel({
     },
   });
 
+  const generateVisualsMutation = trpc.admin.studio.generateScreenshotDraftVisuals.useMutation({
+    onSuccess: result => {
+      setLocalError("");
+      setLastResult(previous => (previous ? { ...previous, draft: result.draft } : previous));
+      onOpenDraft({
+        format: result.draft.format,
+        placement,
+        html: result.draft.html,
+        css: result.draft.css,
+        fullDocumentHtml: result.draft.fullDocumentHtml,
+        fontUrls: result.draft.fontUrls,
+      });
+      if (result.failedRoles.length > 0) {
+        setLocalError(
+          `Visuels générés partiellement. Placeholder conservé pour : ${result.failedRoles.join(", ")}.`
+        );
+      }
+    },
+    onError: error => {
+      setLocalError(error.message || "La génération des visuels fictifs n’a pas abouti.");
+    },
+  });
+
   useEffect(() => {
     return () => {
       Array.from(previewUrlsRef.current).forEach(url => {
@@ -264,6 +287,16 @@ export function ScreenshotToStorePanel({
     if (targetFormat === "document") {
       onOpenCodeEditorTab();
     }
+  };
+
+  const handleGenerateVisuals = () => {
+    if (!lastResult || generateVisualsMutation.isPending) return;
+    setLocalError("");
+    generateVisualsMutation.mutate({
+      storeId: selectedStoreId,
+      outputFormat: lastResult.draft.format,
+      blueprint: lastResult.analysis,
+    });
   };
 
   const quota = quotaQuery.data;
@@ -467,6 +500,21 @@ export function ScreenshotToStorePanel({
               0 liaison auto · 0 publication
             </span>
           </div>
+          <div className="rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-2 text-[11px] leading-4 text-violet-950">
+            <strong>Visuels fictifs optionnels.</strong> Cette action génère des images originales à partir
+            du thème analysé, sans réutiliser les captures et sans les connecter au catalogue réel.
+          </div>
+          <button
+            type="button"
+            onClick={handleGenerateVisuals}
+            disabled={generateVisualsMutation.isPending}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-violet-300 bg-white px-3 py-2 text-xs font-bold text-violet-900 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {generateVisualsMutation.isPending
+              ? "Génération des visuels en cours…"
+              : "Générer des visuels fictifs"}
+          </button>
           <div className="grid grid-cols-2 gap-1.5 pt-1">
             <button
               type="button"

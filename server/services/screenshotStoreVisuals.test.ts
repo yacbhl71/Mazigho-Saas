@@ -1,0 +1,54 @@
+import { describe, expect, it, vi } from "vitest";
+import { screenshotStoreBlueprintSchema } from "../../shared/screenshotStoreDraft";
+
+vi.mock("../_core/imageGeneration", () => ({
+  generateImage: vi.fn(async ({ prompt }: { prompt: string }) => ({
+    url: `https://cdn.example.test/${prompt.includes("wide editorial") ? "hero" : "visual"}.jpg`,
+  })),
+}));
+
+import { generateScreenshotStoreVisuals } from "./screenshotStoreVisuals";
+
+const blueprint = screenshotStoreBlueprintSchema.parse({
+  detectedLanguage: "fr",
+  styleDirection: "editorial",
+  pageKind: "storefront-home",
+  fictionalBrandName: "Atelier Exemple",
+  fictionalTagline: "Un univers fictif et éditable.",
+  layoutSummary: "En-tête éditorial, hero, catégories et produits fictifs.",
+  navigationLabels: ["Accueil", "Univers", "Sélection"],
+  hasCartCounter: true,
+  fontPairing: "editorial-serif",
+  cardRadius: "rounded",
+  palette: {
+    background: "#faf8f5",
+    surface: "#ffffff",
+    text: "#172033",
+    mutedText: "#5b6470",
+    primary: "#172033",
+    accent: "#9b563e",
+    border: "#e5ddd2",
+  },
+  sections: [
+    { id: "hero", type: "hero", title: "Une collection fictive", subtitle: "Texte de démonstration" },
+    { id: "categories", type: "categories-grid", title: "Univers" },
+    { id: "products", type: "featured-products", title: "Sélection" },
+    { id: "story", type: "editorial-story", title: "Notre histoire" },
+  ],
+});
+
+describe("screenshot store visual generation", () => {
+  it("injects generated visuals into placeholders without source screenshots or auto commerce bindings", async () => {
+    const result = await generateScreenshotStoreVisuals(blueprint, "fragment");
+
+    expect(result.visuals).toHaveLength(4);
+    expect(result.failedRoles).toEqual([]);
+    expect(result.draft.html).toContain("data-mazigho-media-role=\"screenshot-hero\"");
+    expect(result.draft.html).toContain("data-mazigho-media-role=\"screenshot-categories\"");
+    expect(result.draft.html).toContain("data-mazigho-media-role=\"screenshot-products\"");
+    expect(result.draft.html).toContain("data-mazigho-media-role=\"screenshot-editorial\"");
+    expect(result.draft.html).not.toContain("data:image");
+    expect(result.draft.html).not.toContain("capture");
+    expect(result.draft.containsAutoBindings).toBe(false);
+  });
+});

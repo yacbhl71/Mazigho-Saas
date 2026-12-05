@@ -53,6 +53,7 @@ import {
   SCREENSHOT_BUILDER_MAX_IMAGES,
   screenshotOutputFormatSchema,
   screenshotRoleSchema,
+  screenshotStoreBlueprintSchema,
 } from "../shared/screenshotStoreDraft";
 import {
   ScreenshotStoreGeneratorError,
@@ -61,6 +62,7 @@ import {
   getScreenshotBuilderRuntimeConfig,
   resolveAuthorizedVisionModel,
 } from "./services/screenshotStoreGenerator";
+import { generateScreenshotStoreVisuals } from "./services/screenshotStoreVisuals";
 
 /** Supplier imports are a Pro benefit unless Studio explicitly grants one client store. */
 async function assertDropshippingAccess(storeId: number | undefined) {
@@ -3236,6 +3238,48 @@ export const adminRouter = router({
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: error.message });
         }
         throw error;
+      }
+    }),
+    generateScreenshotDraftVisuals: platformProcedure.input(z.object({
+      storeId: z.number().int().positive().nullable().optional(),
+      outputFormat: screenshotOutputFormatSchema.default("fragment"),
+      blueprint: screenshotStoreBlueprintSchema,
+    })).mutation(async ({ ctx, input }) => {
+      if (input.storeId) {
+        const store = await db.getStudioManagedStore(input.storeId);
+        if (!store) throw new TRPCError({ code: "NOT_FOUND", message: "Boutique introuvable." });
+      }
+
+      try {
+        const result = await generateScreenshotStoreVisuals(input.blueprint, input.outputFormat);
+        logAudit(ctx, {
+          action: "studio.visual_builder.screenshot_draft.visuals.generate",
+          entityType: input.storeId ? "store" : "studio",
+          entityId: input.storeId ?? ctx.user.id,
+          summary: "Visuels fictifs générés pour un brouillon Screenshot Builder",
+          metadata: {
+            outputFormat: input.outputFormat,
+            generatedVisualCount: result.visuals.length,
+            failedVisualRoles: result.failedRoles,
+            publicationExecuted: false,
+            autoSaved: false,
+            autoCommerceBound: false,
+          },
+        });
+
+        return {
+          draft: result.draft,
+          visuals: result.visuals,
+          failedRoles: result.failedRoles,
+          publicationExecuted: false as const,
+          autoSaved: false as const,
+          autoCommerceBound: false as const,
+        };
+      } catch (error) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: error instanceof Error ? error.message : "La génération des visuels fictifs a échoué.",
+        });
       }
     }),
     saveOwnerBuilderConfiguration: platformProcedure.input(z.object({
