@@ -736,8 +736,12 @@ function buildResponsiveDraftCss(blueprint: ScreenshotStoreBlueprint): string {
   cursor: pointer;
 }
 .mz-ss-btn-primary {
-  background: var(--mz-ss-primary);
+  background: var(--mz-ss-accent);
   color: #ffffff;
+}
+.mz-ss-btn-primary:hover,
+.mz-ss-btn-primary:focus-visible {
+  background: var(--mz-ss-primary);
 }
 .mz-ss-tone-dark .mz-ss-btn-primary {
   background: #ffffff;
@@ -745,8 +749,8 @@ function buildResponsiveDraftCss(blueprint: ScreenshotStoreBlueprint): string {
 }
 .mz-ss-btn-secondary {
   background: transparent;
-  color: inherit;
-  border-color: var(--mz-ss-border);
+  color: var(--mz-ss-accent);
+  border-color: var(--mz-ss-accent);
 }
 .mz-ss-btn-ghost {
   background: var(--mz-ss-surface);
