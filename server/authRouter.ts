@@ -458,27 +458,10 @@ export const authRouter = router({
       const displayName = decoded.name?.trim() || input.displayName?.trim() || verifiedEmail;
 
       if (input.invitationToken) {
-        const inspection = await inspectIndependentSiteInvitation(input.invitationToken, verifiedEmail);
-        if (inspection.status !== "valid" || inspection.emailMatchesViewer !== true) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Cette invitation est invalide, expirée ou ne correspond pas à cette adresse e-mail." });
-        }
-        const independentOpenId = `independent_google_${decoded.uid}`;
-        let independentUser = await getUserByOpenId(independentOpenId);
-        let createdShadow = false;
-        if (!independentUser) {
-          independentUser = await createPasswordUser({ openId: independentOpenId, email: verifiedEmail, name: displayName, passwordHash: await hashPassword(randomUUID()) });
-          createdShadow = true;
-        }
-        if (!independentUser) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Impossible de créer l’accès Google indépendant." });
-        try {
-          await acceptIndependentSiteInvitation(independentUser.id, input.invitationToken, verifiedEmail);
-        } catch (error) {
-          if (createdShadow) await deleteIndependentShadowUser(independentOpenId);
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Cette invitation n’est plus disponible.", cause: error });
-        }
-        clearAuthRateLimit("login", ctx.req, verifiedEmail);
-        const sessionToken = await createSession(ctx, independentUser);
-        return { user: safeUser(independentUser), ownerStore: null, sessionToken };
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "La connexion Google n’est pas activée pour les sites indépendants. Utilisez l’accès e-mail invité.",
+        });
       }
 
       let user = await getUserByEmail(verifiedEmail);
