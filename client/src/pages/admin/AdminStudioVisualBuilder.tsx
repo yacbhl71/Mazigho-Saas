@@ -143,17 +143,19 @@ function injectScreenshotReferenceImages(
     `<img class="${className}" src="${image.dataUrl}" alt="${image.alt}" loading="lazy" decoding="async" style="display:block;width:100%;height:100%;min-height:inherit;object-fit:cover;object-position:center;border-radius:inherit;" />`;
 
   let output = source;
-  const hero = safeImages.find(image => image.role === "homepage") || safeImages[0];
-  output = output.replace(
-    /<div class="mz-ss-media-placeholder">[\s\S]*?<\/div>/i,
-    imageMarkup(hero, "mz-ss-reference-image mz-ss-reference-hero")
-  );
+  const hero = safeImages.find(image => image.role === "homepage");
+  if (hero) {
+    output = output.replace(
+      /<div class="mz-ss-media-placeholder">[\s\S]*?<\/div>/i,
+      imageMarkup(hero, "mz-ss-reference-image mz-ss-reference-hero")
+    );
+  }
   const catalogImages = safeImages.filter(image => image.role === "catalog");
   let categoryIndex = 0;
   output = output.replace(
     /<div class="mz-ss-card-media mz-ss-card-media-cat"[^>]*>[\s\S]*?<\/div>/gi,
     match => {
-      const image = catalogImages[categoryIndex++] || (categoryIndex === 1 ? safeImages[0] : undefined);
+      const image = catalogImages[categoryIndex++];
       return image ? imageMarkup(image, "mz-ss-reference-image mz-ss-reference-category") : match;
     }
   );
@@ -162,7 +164,7 @@ function injectScreenshotReferenceImages(
   output = output.replace(
     /<div class="mz-ss-card-media mz-ss-card-media-prod"[^>]*>[\s\S]*?<\/div>/gi,
     match => {
-      const image = productImages[productIndex++] || (productIndex === 1 ? safeImages[0] : undefined);
+      const image = productImages[productIndex++];
       return image ? imageMarkup(image, "mz-ss-reference-image mz-ss-reference-product") : match;
     }
   );
