@@ -147,7 +147,7 @@ function injectScreenshotReferenceImages(
   if (!safeImages.length) return source;
   const imageMarkup = (image: (typeof safeImages)[number], className: string) => {
     const height = className.includes("hero") ? "320px" : className.includes("category") ? "150px" : "220px";
-    return `<img class="${className}" src="${image.dataUrl}" alt="${image.alt}" loading="lazy" decoding="async" style="display:block;width:100%;height:${height};object-fit:cover;object-position:center;border-radius:inherit;" />`;
+    return `<img class="${className}" src="${image.dataUrl}" alt="${image.alt}" loading="lazy" decoding="async" style="display:block;width:100%;height:${height} !important;max-height:${height} !important;min-height:0 !important;object-fit:cover;object-position:center;border-radius:inherit;" />`;
   };
 
   let output = source;
