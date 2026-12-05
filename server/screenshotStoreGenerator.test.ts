@@ -241,6 +241,27 @@ describe("screenshot-to-store strict Zod blueprint & deterministic generator", (
     expect(documentDraft.fullDocumentHtml).toContain("<style>");
     expect(documentDraft.fullDocumentHtml).not.toContain("<script");
   });
+
+  it("uses thematic fictional fallback content when the blueprint has no card items", () => {
+    const base = makeValidBlueprint();
+    const blueprint = makeValidBlueprint({
+      fictionalBrandName: "Atelier Pâtisserie",
+      fictionalTagline: "Ingrédients et ustensiles pour pâtisser.",
+      layoutSummary: "Boutique fictive de produits pour gâteaux et pâtisserie.",
+      sections: base.sections.map(section =>
+        section.type === "categories-grid" || section.type === "featured-products"
+          ? { ...section, items: [] }
+          : section
+      ),
+    });
+
+    const draft = buildDraftFromScreenshotBlueprint(blueprint, "fragment");
+    expect(draft.html).toContain("Ingrédients");
+    expect(draft.html).toContain("Moules et ustensiles");
+    expect(draft.html).toContain("Coffret de décoration Atelier");
+    expect(draft.html).not.toContain("Catégorie démo 01");
+    expect(draft.html).not.toContain("Article démo 01");
+  });
 });
 
 describe("screenshot-to-store Railway model policy, binary security and burst limits", () => {
@@ -335,7 +356,7 @@ describe("screenshot-to-store Railway model policy, binary security and burst li
       {
         screenshots: [{ dataUrl: VALID_PNG_DATA_URL, role: "homepage" }],
         outputFormat: "fragment",
-        brandHint: "Céramique minimaliste",
+        brandHint: "Boutique fictive noir graphite, blanc doré et orange énergique",
       },
       {
         env: {
@@ -357,6 +378,8 @@ describe("screenshot-to-store Railway model policy, binary security and burst li
     expect(result.autoSaved).toBe(false);
     expect(result.autoCommerceBound).toBe(false);
     expect(result.draft.containsAutoBindings).toBe(false);
+    expect(result.analysis.palette.primary).toBe("#202020");
+    expect(result.analysis.palette.accent).toBe("#e07819");
     // Buffer was zeroed in finally block
     expect(capturedBuffer).not.toBeNull();
     expect(Array.from(capturedBuffer!).every(byte => byte === 0)).toBe(true);

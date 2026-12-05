@@ -263,82 +263,111 @@ function normalizeGridCols(columns: number, maxCols = 4): number {
   return Math.max(1, Math.min(maxCols, Math.round(columns)));
 }
 
-function renderDefaultCategoryItems(items: ScreenshotBlueprintItem[]): ScreenshotBlueprintItem[] {
-  if (items.length > 0) return items.slice(0, 6);
-  return [
-    {
-      label: "Catégorie démo 01",
-      subtitle: "Collection fictive à relier à votre catalogue",
-      badge: "Aperçu",
-      fictionalPriceLabel: "",
-      fictionalCompareAtLabel: "",
-      hasVariantSelector: false,
-      variantPlaceholderLabels: [],
-      ctaLabel: "Explorer",
-      suggestedAction: "none",
-    },
-    {
-      label: "Catégorie démo 02",
-      subtitle: "Texte fictif éditable dans le constructeur",
-      badge: "Aperçu",
-      fictionalPriceLabel: "",
-      fictionalCompareAtLabel: "",
-      hasVariantSelector: false,
-      variantPlaceholderLabels: [],
-      ctaLabel: "Explorer",
-      suggestedAction: "none",
-    },
-    {
-      label: "Catégorie démo 03",
-      subtitle: "Remplacez par vos propres rayons",
-      badge: "Aperçu",
-      fictionalPriceLabel: "",
-      fictionalCompareAtLabel: "",
-      hasVariantSelector: false,
-      variantPlaceholderLabels: [],
-      ctaLabel: "Explorer",
-      suggestedAction: "none",
-    },
-  ];
+type DemoContentProfile = {
+  categories: Array<{ label: string; subtitle: string; ctaLabel: string }>;
+  products: Array<{ label: string; subtitle: string; price: string; variant?: boolean }>;
+};
+
+function demoContentProfile(blueprint: ScreenshotStoreBlueprint): DemoContentProfile {
+  const source = [
+    blueprint.fictionalBrandName,
+    blueprint.fictionalTagline,
+    blueprint.layoutSummary,
+    ...blueprint.designNotes,
+    ...blueprint.sections.map(section => `${section.title} ${section.subtitle}`),
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  if (/pâtiss|patiss|gâteau|gateau|boulanger|dessert|sucr/.test(source)) {
+    return {
+      categories: [
+        { label: "Ingrédients", subtitle: "Farines, chocolats et préparations fictives", ctaLabel: "Explorer" },
+        { label: "Moules et ustensiles", subtitle: "Les essentiels imaginaires du pâtissier", ctaLabel: "Découvrir" },
+        { label: "Décoration", subtitle: "Finitions et accessoires de création", ctaLabel: "Voir la sélection" },
+      ],
+      products: [
+        { label: "Coffret de décoration Atelier", subtitle: "Accessoires fictifs pour créations gourmandes.", price: "39,00 CHF", variant: true },
+        { label: "Moule signature en silicone", subtitle: "Format de démonstration sans stock réel.", price: "24,00 CHF" },
+        { label: "Kit poche et douilles", subtitle: "Sélection fictive à relier manuellement.", price: "29,00 CHF" },
+      ],
+    };
+  }
+
+  if (/vélo|velo|moto|mobilité|mobilite|cycl|urbain|casque|bicyclette/.test(source)) {
+    return {
+      categories: [
+        { label: "Vélos urbains", subtitle: "Mobilité fictive pour les trajets quotidiens", ctaLabel: "Explorer" },
+        { label: "Casques et sécurité", subtitle: "Protection et accessoires de démonstration", ctaLabel: "Découvrir" },
+        { label: "Bagagerie et accessoires", subtitle: "Équipements imaginaires pour la ville", ctaLabel: "Voir la sélection" },
+      ],
+      products: [
+        { label: "Vélo urbain modèle démo", subtitle: "Fiche fictive à relier au catalogue.", price: "899,00 CHF", variant: true },
+        { label: "Casque de ville minimaliste", subtitle: "Produit exemple sans stock réel.", price: "89,00 CHF" },
+        { label: "Sacoche étanche guidon", subtitle: "Visuel et tarif entièrement fictifs.", price: "65,00 CHF" },
+      ],
+    };
+  }
+
+  return {
+    categories: [
+      { label: "Collection principale", subtitle: "Sélection fictive à relier au catalogue", ctaLabel: "Explorer" },
+      { label: "Nouveautés", subtitle: "Contenu éditable dans MAZIGHO Studio", ctaLabel: "Découvrir" },
+      { label: "Accessoires", subtitle: "Remplacez par vos propres rayons", ctaLabel: "Voir la sélection" },
+    ],
+    products: [
+      { label: "Article sélectionné", subtitle: "Fiche fictive à relier manuellement.", price: "00,00 CHF", variant: true },
+      { label: "Article essentiel", subtitle: "Produit exemple sans stock ni commande active.", price: "00,00 CHF" },
+      { label: "Article signature", subtitle: "Visuel et tarif fictifs jusqu’à liaison manuelle.", price: "00,00 CHF" },
+    ],
+  };
 }
 
-function renderDefaultProductItems(items: ScreenshotBlueprintItem[]): ScreenshotBlueprintItem[] {
-  if (items.length > 0) return items.slice(0, 6);
-  return [
-    {
-      label: "Article démo 01",
-      subtitle: "Fiche fictive — reliez un produit réel dans l’onglet Commerce.",
-      badge: "Nouveauté",
-      fictionalPriceLabel: "00,00 CHF",
-      fictionalCompareAtLabel: "00,00 CHF",
-      hasVariantSelector: true,
-      variantPlaceholderLabels: ["Format A (démo)", "Format B (démo)"],
-      ctaLabel: "Ajouter au panier",
-      suggestedAction: "add-to-cart",
-    },
-    {
-      label: "Article démo 02",
-      subtitle: "Produit exemple sans stock ni commande active.",
-      badge: "Sélection",
-      fictionalPriceLabel: "00,00 CHF",
-      fictionalCompareAtLabel: "",
-      hasVariantSelector: false,
-      variantPlaceholderLabels: [],
-      ctaLabel: "Ajouter au panier",
-      suggestedAction: "add-to-cart",
-    },
-    {
-      label: "Article démo 03",
-      subtitle: "Visuel et tarif fictifs jusqu’à liaison manuelle.",
-      badge: "Édition",
-      fictionalPriceLabel: "00,00 CHF",
-      fictionalCompareAtLabel: "",
-      hasVariantSelector: false,
-      variantPlaceholderLabels: [],
-      ctaLabel: "Ajouter au panier",
-      suggestedAction: "add-to-cart",
-    },
-  ];
+function containsOnlyGenericLabels(
+  items: ScreenshotBlueprintItem[],
+  pattern: RegExp
+): boolean {
+  return items.length === 0 || items.every(item => pattern.test(item.label.trim()));
+}
+
+function renderDefaultCategoryItems(
+  items: ScreenshotBlueprintItem[],
+  blueprint: ScreenshotStoreBlueprint
+): ScreenshotBlueprintItem[] {
+  if (items.length > 0 && !containsOnlyGenericLabels(items, /^(?:catégorie|category)\s+(?:démo|demo)\s*\d+$/i)) {
+    return items.slice(0, 6);
+  }
+  return demoContentProfile(blueprint).categories.map(item => ({
+    label: item.label,
+    subtitle: item.subtitle,
+    badge: "Aperçu",
+    fictionalPriceLabel: "",
+    fictionalCompareAtLabel: "",
+    hasVariantSelector: false,
+    variantPlaceholderLabels: [],
+    ctaLabel: item.ctaLabel,
+    suggestedAction: "none" as const,
+  }));
+}
+
+function renderDefaultProductItems(
+  items: ScreenshotBlueprintItem[],
+  blueprint: ScreenshotStoreBlueprint
+): ScreenshotBlueprintItem[] {
+  if (items.length > 0 && !containsOnlyGenericLabels(items, /^(?:article|produit|product)\s+(?:démo|demo|exemple|example)\s*\d+$/i)) {
+    return items.slice(0, 6);
+  }
+  return demoContentProfile(blueprint).products.map((item, index) => ({
+    label: item.label,
+    subtitle: item.subtitle,
+    badge: index === 0 ? "Nouveauté" : index === 1 ? "Sélection" : "Édition",
+    fictionalPriceLabel: item.price,
+    fictionalCompareAtLabel: "",
+    hasVariantSelector: Boolean(item.variant),
+    variantPlaceholderLabels: item.variant ? ["Option A (démo)", "Option B (démo)"] : [],
+    ctaLabel: "Ajouter au panier",
+    suggestedAction: "add-to-cart" as const,
+  }));
 }
 
 function renderSectionHtml(
@@ -395,7 +424,7 @@ function renderSectionHtml(
 
     case "categories-grid": {
       const cols = normalizeGridCols(section.columns, 4);
-      const items = renderDefaultCategoryItems(section.items);
+      const items = renderDefaultCategoryItems(section.items, blueprint);
       const cards = items
         .map(
           (item, itemIdx) =>
@@ -407,7 +436,7 @@ function renderSectionHtml(
 
     case "featured-products": {
       const cols = normalizeGridCols(section.columns, 4);
-      const items = renderDefaultProductItems(section.items);
+      const items = renderDefaultProductItems(section.items, blueprint);
       const cards = items
         .map((item, itemIdx) => {
           const badge = item.badge

@@ -568,6 +568,33 @@ function hexOf(value: unknown, fallback: string): string {
   return /^#[0-9a-f]{6}$/i.test(text) ? text : fallback;
 }
 
+function applyExplicitPaletteHint(
+  blueprint: ScreenshotStoreBlueprint,
+  brandHint?: string
+): ScreenshotStoreBlueprint {
+  const hint = String(brandHint ?? "").toLowerCase();
+  const requestsGraphite = /noir|graphite|anthracite|black/.test(hint);
+  const requestsOrange = /orange|mandarine|tangerine/.test(hint);
+  const requestsGold = /dor[ée]|or\b|gold|golden/.test(hint);
+  if (!requestsGraphite || !requestsOrange || !requestsGold) return blueprint;
+
+  return {
+    ...blueprint,
+    palette: {
+      background: "#f7f4ee",
+      surface: "#ffffff",
+      text: "#191919",
+      mutedText: "#5f5a52",
+      primary: "#202020",
+      accent: "#e07819",
+      border: "#e7d8bd",
+    },
+    designNotes: Array.from(
+      new Set([...blueprint.designNotes, "Palette imposée : noir graphite, blanc, doré et orange énergique."])
+    ).slice(0, 6),
+  };
+}
+
 export function normalizeScreenshotBlueprintPayload(raw: unknown): ScreenshotStoreBlueprint {
   const input = recordOf(raw);
   const palette = recordOf(input.palette ?? input.colors);
@@ -696,7 +723,10 @@ export async function generateStoreDraftFromScreenshots(
       );
     }
 
-    const blueprintResult = screenshotStoreBlueprintSchema.safeParse(normalizeScreenshotBlueprintPayload(parsedJson));
+    const normalizedBlueprint = normalizeScreenshotBlueprintPayload(parsedJson);
+    const blueprintResult = screenshotStoreBlueprintSchema.safeParse(
+      applyExplicitPaletteHint(normalizedBlueprint, input.brandHint)
+    );
     if (!blueprintResult.success) {
       throw new ScreenshotStoreGeneratorError(
         "UPSTREAM_INVALID_JSON",
