@@ -126,7 +126,10 @@ function injectImagesIntoPlaceholders(
   });
 }
 
-function visualGenerationTasks(blueprint: ScreenshotStoreBlueprint): VisualGenerationTask[] {
+function visualGenerationTasks(
+  blueprint: ScreenshotStoreBlueprint,
+  maxVisuals: 4 | 8
+): VisualGenerationTask[] {
   const categorySection = blueprint.sections.find(section => section.type === "categories-grid");
   const productSection = blueprint.sections.find(section => section.type === "featured-products");
   const categories = (categorySection?.items ?? []).slice(0, 3).map((item, slot) => ({
@@ -141,21 +144,23 @@ function visualGenerationTasks(blueprint: ScreenshotStoreBlueprint): VisualGener
   }));
   while (categories.length < 3) categories.push({ role: "categories", slot: categories.length, focus: `category universe ${categories.length + 1}` });
   while (products.length < 3) products.push({ role: "products", slot: products.length, focus: `fictional product still life ${products.length + 1}` });
-  return [
+  const tasks: VisualGenerationTask[] = [
     { role: "hero", focus: blueprint.fictionalTagline },
-    ...categories,
-    ...products,
+    ...(maxVisuals === 4 ? categories.slice(0, 2) : categories),
+    ...(maxVisuals === 4 ? products.slice(0, 1) : products),
     { role: "editorial", focus: "the brand story and material atmosphere" },
   ];
+  return maxVisuals === 4 ? tasks.filter(task => task.role !== "editorial") : tasks;
 }
 
 export async function generateScreenshotStoreVisuals(
   blueprint: ScreenshotStoreBlueprint,
   outputFormat: ScreenshotOutputFormat,
-  publicBaseUrl?: string | null
+  publicBaseUrl?: string | null,
+  maxVisuals: 4 | 8 = 8
 ): Promise<ScreenshotVisualGenerationResult> {
   const baseDraft = buildDraftFromScreenshotBlueprint(blueprint, outputFormat);
-  const tasks = visualGenerationTasks(blueprint);
+  const tasks = visualGenerationTasks(blueprint, maxVisuals);
   const settled = await Promise.allSettled(
     tasks.map(async task => {
       const generated = await generateImage({

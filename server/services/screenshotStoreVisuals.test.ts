@@ -94,4 +94,18 @@ describe("screenshot store visual generation", () => {
     expect(prompts.every(prompt => prompt.includes("navigation bar, menu, header, footer"))).toBe(true);
     expect(prompts.some(prompt => prompt.includes("wide lifestyle or product-atmosphere scene only"))).toBe(true);
   });
+
+  it("supports an economical four-visual generation mode", async () => {
+    vi.mocked(generateImage).mockClear();
+    const result = await generateScreenshotStoreVisuals(blueprint, "fragment", null, 4);
+
+    expect(result.visuals).toHaveLength(4);
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(4);
+    expect(result.visuals.map(visual => visual.role)).toEqual([
+      "hero",
+      "categories",
+      "categories",
+      "products",
+    ]);
+  });
 });

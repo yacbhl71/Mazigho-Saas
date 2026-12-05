@@ -113,6 +113,7 @@ export function ScreenshotToStorePanel({
   const [outputFormat, setOutputFormat] = useState<ScreenshotOutputFormat>("fragment");
   const [placement, setPlacement] = useState<"replace" | "append">("replace");
   const [brandHint, setBrandHint] = useState("");
+  const [maxVisuals, setMaxVisuals] = useState<4 | 8>(4);
   const [localError, setLocalError] = useState("");
   const [lastResult, setLastResult] = useState<{
     analysis: ScreenshotStoreBlueprint;
@@ -307,6 +308,7 @@ export function ScreenshotToStorePanel({
       storeId: selectedStoreId,
       outputFormat: lastResult.draft.format,
       blueprint: lastResult.analysis,
+      maxVisuals,
     });
   };
 
@@ -516,6 +518,17 @@ export function ScreenshotToStorePanel({
             du thème analysé, sans réutiliser les captures et sans les connecter au catalogue réel. Jusqu’à
             8 images peuvent être demandées pour une génération ; un quota saturé conserve le brouillon actuel.
           </div>
+          <label className="block space-y-1">
+            <span className="text-[11px] font-semibold text-violet-950">Nombre maximal de visuels</span>
+            <select
+              value={maxVisuals}
+              onChange={event => setMaxVisuals(Number(event.target.value) as 4 | 8)}
+              className="w-full rounded-lg border border-violet-300 bg-white px-2 py-2 text-xs font-semibold text-violet-950"
+            >
+              <option value={4}>Mode économique · 4 visuels</option>
+              <option value={8}>Mode complet · 8 visuels</option>
+            </select>
+          </label>
           <button
             type="button"
             onClick={handleGenerateVisuals}

@@ -3247,6 +3247,7 @@ export const adminRouter = router({
       storeId: z.number().int().positive().nullable().optional(),
       outputFormat: screenshotOutputFormatSchema.default("fragment"),
       blueprint: screenshotStoreBlueprintSchema,
+      maxVisuals: z.union([z.literal(4), z.literal(8)]).default(4),
     })).mutation(async ({ ctx, input }) => {
       if (input.storeId) {
         const store = await db.getStudioManagedStore(input.storeId);
@@ -3257,7 +3258,8 @@ export const adminRouter = router({
         const result = await generateScreenshotStoreVisuals(
           input.blueprint,
           input.outputFormat,
-          resolvePublicBaseUrlFromRequest(ctx.req)
+          resolvePublicBaseUrlFromRequest(ctx.req),
+          input.maxVisuals
         );
         logAudit(ctx, {
           action: "studio.visual_builder.screenshot_draft.visuals.generate",
@@ -3266,6 +3268,7 @@ export const adminRouter = router({
           summary: "Visuels fictifs générés pour un brouillon Screenshot Builder",
           metadata: {
             outputFormat: input.outputFormat,
+            maxVisuals: input.maxVisuals,
             generatedVisualCount: result.visuals.length,
             failedVisualRoles: result.failedRoles,
             publicationExecuted: false,
