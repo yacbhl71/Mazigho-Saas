@@ -7,7 +7,7 @@ vi.mock("../_core/imageGeneration", () => ({
   })),
 }));
 
-import { generateScreenshotStoreVisuals } from "./screenshotStoreVisuals";
+import { generateScreenshotStoreVisuals, resolveGeneratedVisualUrl } from "./screenshotStoreVisuals";
 
 const blueprint = screenshotStoreBlueprintSchema.parse({
   detectedLanguage: "fr",
@@ -38,6 +38,20 @@ const blueprint = screenshotStoreBlueprintSchema.parse({
 });
 
 describe("screenshot store visual generation", () => {
+  it("resolves local fallback paths only against an explicitly configured public backend", () => {
+    expect(
+      resolveGeneratedVisualUrl("/generated/hero.jpg", {
+        MAZIGHO_PUBLIC_URL: "https://staging.example.test/",
+      })
+    ).toBe("https://staging.example.test/generated/hero.jpg");
+    expect(
+      resolveGeneratedVisualUrl("/generated/hero.jpg", {})
+    ).toBeNull();
+    expect(resolveGeneratedVisualUrl("//untrusted.example.test/image.jpg", {
+      MAZIGHO_PUBLIC_URL: "https://staging.example.test",
+    })).toBeNull();
+  });
+
   it("injects generated visuals into placeholders without source screenshots or auto commerce bindings", async () => {
     const result = await generateScreenshotStoreVisuals(blueprint, "fragment");
 

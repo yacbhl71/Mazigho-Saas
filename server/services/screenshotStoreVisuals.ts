@@ -51,14 +51,21 @@ function visualPrompt(blueprint: ScreenshotStoreBlueprint, role: ScreenshotVisua
   }
 }
 
-function safeGeneratedUrl(value: string | undefined): string | null {
+export function resolveGeneratedVisualUrl(
+  value: string | undefined,
+  env: NodeJS.ProcessEnv = process.env
+): string | null {
   if (!value) return null;
   try {
     const parsed = new URL(value);
     if (parsed.protocol !== "https:") return null;
     return parsed.toString();
   } catch {
-    return value.startsWith("/") && !value.startsWith("//") ? value : null;
+    if (!value.startsWith("/") || value.startsWith("//")) return null;
+    const configuredBase = String(env.MAZIGHO_PUBLIC_URL || "").trim().replace(/\/+$/, "");
+    const railwayDomain = String(env.RAILWAY_PUBLIC_DOMAIN || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+    const base = configuredBase || (railwayDomain ? `https://${railwayDomain}` : "");
+    return base ? `${base}${value}` : null;
   }
 }
 
@@ -92,7 +99,7 @@ export async function generateScreenshotStoreVisuals(
         prompt: visualPrompt(blueprint, role),
         quality: "medium",
       });
-      const url = safeGeneratedUrl(generated.url);
+      const url = resolveGeneratedVisualUrl(generated.url);
       if (!url) throw new Error(`Le service visuel n’a pas retourné d’URL sûre pour ${role}.`);
       return { role, url, generated: true as const };
     })
