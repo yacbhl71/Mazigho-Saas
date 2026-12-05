@@ -49,12 +49,17 @@ export function serveStatic(app: Express) {
     process.env.NODE_ENV === "development"
       ? path.resolve(import.meta.dirname, "../..", "dist")
       : path.resolve(import.meta.dirname, "..", "dist");
+  const generatedMediaPath = path.resolve(process.cwd(), "public", "generated");
   if (!fs.existsSync(distPath)) {
     console.error(
       `Could not find the build directory: ${distPath}, make sure to build the client first`
     );
   }
 
+  // Image generation can use the local storage fallback when no managed blob
+  // store is configured. Serve those files before the SPA fallback; otherwise
+  // a missing media file is incorrectly returned as index.html with HTTP 200.
+  app.use("/generated", express.static(generatedMediaPath));
   app.use(express.static(distPath));
 
   // fall through to index.html if the file doesn't exist
