@@ -1,0 +1,7 @@
+{
+  "name": "MAZIGHO",
+  "description": "MAZIGHO : Plateforme E-Commerce Multi-boutiques & Management Studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
