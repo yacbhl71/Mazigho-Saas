@@ -3,6 +3,8 @@ import { z } from "zod";
 import Stripe from "stripe";
 import { adminProcedure, catalogEditorProcedure, orderOperatorProcedure, platformProcedure, protectedProcedure, router } from "./_core/trpc";
 import * as db from "./db";
+import { AI_SITE_BRIEF_SCHEMA } from "../shared/aiSiteWorkshop";
+import { generateAiSiteTree } from "./services/aiSiteWorkshopGenerator";
 import { SUPPORT_IMPERSONATION_COOKIE_NAME } from "../shared/const";
 import { getSupportImpersonationCookieOptions } from "./_core/cookies";
 import { sdk } from "./_core/sdk";
@@ -1546,6 +1548,11 @@ export const adminRouter = router({
   // MAZIGHO Studio is the platform console. This read-only inventory exposes
   // aggregate storefront signals, never customer records, secrets or catalogue details.
   studio: router({
+    aiSiteWorkshop: router({
+      generateTree: platformProcedure.input(AI_SITE_BRIEF_SCHEMA).mutation(async ({ input }) => {
+        return await generateAiSiteTree(input);
+      }),
+    }),
     clonerStatus: platformProcedure.query(() => getClonerStatus()),
     startClone: platformProcedure.input(z.object({
       url: z.string().trim().min(8).max(2000),
