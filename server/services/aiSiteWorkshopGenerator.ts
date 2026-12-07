@@ -167,10 +167,11 @@ export async function generateAiSiteTree(brief: AiSiteBrief): Promise<{ tree: Ai
       ],
     };
   } else {
-    // Artisan default
+    // General-purpose fallback: keep the client's requested type even when
+    // the brief does not have a dedicated deterministic template yet.
     defaultTree = {
       projectName: validatedBrief.clientName,
-      projectType: "artisan",
+      projectType: validatedBrief.projectType,
       signature: validatedBrief.taglineOrSignature || "Créations façonnées à la main avec passion.",
       paletteHint: {
         primary: validatedBrief.primaryColorHex || "#B9653E",
@@ -267,7 +268,13 @@ Renvoie un JSON valide correspondant exactement à l'arborescence (pages, titres
       const parsed = extractJson(rawText);
       const validated = AI_SITE_TREE_SCHEMA.safeParse(parsed);
       if (validated.success) {
-        defaultTree = validated.data;
+        // The operator's brief is authoritative for identity and classification.
+        // Do not let an LLM relabel a site (e.g. site_vitrine -> artisan).
+        defaultTree = {
+          ...validated.data,
+          projectName: validatedBrief.clientName,
+          projectType: validatedBrief.projectType,
+        };
       }
     }
   } catch (err) {

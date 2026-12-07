@@ -101,4 +101,22 @@ describe("AI Site Workshop Schemas & Generator Tests", () => {
     expect(tree.projectType).toBe("association");
     expect(report.internalLinks).toContain("/");
   }, 15000);
+
+  it("preserves a generic site_vitrine classification in the fallback", async () => {
+    const brief = {
+      clientName: "Cycle Horizon",
+      projectType: "site_vitrine" as const,
+      taglineOrSignature: "Rouler plus loin, simplement.",
+      targetAudience: "Cyclistes urbains et amateurs de mobilité légère",
+      toneAndStyle: "Clair, dynamique et accessible",
+      primaryColorHex: "#176B87",
+      customNotes: "Vélos urbains, vélos électriques et motos légères. Aucun prix ni stock réel.",
+    };
+
+    const { tree } = await generateAiSiteTree(brief);
+
+    expect(tree.projectType).toBe("site_vitrine");
+    expect(tree.projectName).toBe("Cycle Horizon");
+    expect(tree.pages.length).toBeGreaterThan(0);
+  }, 15000);
 });
