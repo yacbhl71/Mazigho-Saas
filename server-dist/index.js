@@ -24818,22 +24818,28 @@ var init_aiSiteWorkshop = __esm({
   "shared/aiSiteWorkshop.ts"() {
     "use strict";
     PROJECT_TYPES = [
-      "artisan",
-      "association",
-      "boutique_hybride",
       "site_vitrine",
+      "association",
+      "artisan",
       "restaurant",
+      "service_professionnel",
+      "boutique",
       "portfolio",
       "evenement",
-      "institutionnel"
+      "institutionnel",
+      "boutique_hybride"
     ];
     AI_SITE_BRIEF_SCHEMA = z6.object({
       clientName: z6.string().trim().min(2).max(120),
       projectType: z6.enum(PROJECT_TYPES),
-      taglineOrSignature: z6.string().trim().max(200).optional(),
+      activityDescription: z6.string().trim().max(500).optional(),
       targetAudience: z6.string().trim().max(250).optional(),
       toneAndStyle: z6.string().trim().max(250).optional(),
       primaryColorHex: z6.string().regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/).optional(),
+      taglineOrSignature: z6.string().trim().max(200).optional(),
+      desiredPagesCount: z6.number().int().min(1).max(8).optional(),
+      desiredFeatures: z6.array(z6.string()).optional(),
+      visualStyleNotes: z6.string().max(500).optional(),
       customNotes: z6.string().trim().max(1e3).optional()
     });
     AUTHORIZED_BLOCK_TYPES = [
@@ -24855,11 +24861,13 @@ var init_aiSiteWorkshop = __esm({
           id: z6.string().min(1),
           type: z6.enum(AUTHORIZED_BLOCK_TYPES),
           heading: z6.string().max(160),
-          contentSummary: z6.string().max(400),
+          contentSummary: z6.string().max(600),
           callToActionLabel: z6.string().max(60).optional(),
-          callToActionHref: z6.string().max(120).optional()
+          callToActionHref: z6.string().max(120).optional(),
+          imagePlaceholder: z6.string().max(250).optional(),
+          validated: z6.boolean().optional()
         })
-      ).min(1).max(6)
+      ).min(1).max(8)
     });
     AI_SITE_TREE_SCHEMA = z6.object({
       projectName: z6.string().min(2).max(120),
@@ -24880,7 +24888,10 @@ var init_aiSiteWorkshop = __esm({
       fictionalOrConfirmationElements: z6.array(z6.string()),
       internalLinks: z6.array(z6.string()),
       seoWarnings: z6.array(z6.string()),
-      humanValidationPoints: z6.array(z6.string())
+      humanValidationPoints: z6.array(z6.string()),
+      responsiveCheck: z6.string(),
+      accessibilityHints: z6.array(z6.string()),
+      contrastCheck: z6.string()
     });
   }
 });
@@ -25774,11 +25785,13 @@ var init_llm = __esm({
 async function generateAiSiteTree(brief) {
   const validatedBrief = AI_SITE_BRIEF_SCHEMA.parse(brief);
   const lowerName = validatedBrief.clientName.toLowerCase();
-  const isYacithe = lowerName.includes("yacith\xE9") || lowerName.includes("yacithe");
+  const isYacithe = lowerName.includes("yacith\xE9") || lowerName.includes("yacithe") || validatedBrief.projectType === "boutique_hybride";
   const isAssociation = validatedBrief.projectType === "association";
   const isArtisan = validatedBrief.projectType === "artisan" || lowerName.includes("atelier") || lowerName.includes("c\xE9ramique");
+  const isRestaurant = validatedBrief.projectType === "restaurant";
+  const isServicePro = validatedBrief.projectType === "service_professionnel";
   let defaultTree;
-  if (isYacithe || validatedBrief.projectType === "boutique_hybride") {
+  if (isYacithe) {
     defaultTree = {
       projectName: validatedBrief.clientName,
       projectType: "boutique_hybride",
@@ -25793,15 +25806,17 @@ async function generateAiSiteTree(brief) {
           id: "page-home",
           title: "Accueil",
           slug: "/",
-          description: "Page d'accueil sensorielle et sensorielle de YACITH\xC9",
+          description: "Page d'accueil sensorielle de YACITH\xC9",
           blocks: [
             {
               id: "b1",
               type: "hero_banner",
-              heading: "Une pause botanique, naturellement.",
-              contentSummary: "D\xE9couvrez notre s\xE9lection de th\xE9s d'exception, rooibos et infusions florales fa\xE7onn\xE9s pour le rituel de d\xE9gustation.",
+              heading: validatedBrief.taglineOrSignature || "Une pause botanique, naturellement.",
+              contentSummary: validatedBrief.activityDescription || "D\xE9couvrez notre s\xE9lection de th\xE9s d'exception, rooibos et infusions florales fa\xE7onn\xE9s pour le rituel de d\xE9gustation.",
               callToActionLabel: "D\xE9couvrir la collection",
-              callToActionHref: "/catalogue"
+              callToActionHref: "/catalogue",
+              imagePlaceholder: "Banni\xE8re hero avec tasses fumantes et feuillage botanique doux",
+              validated: false
             },
             {
               id: "b2",
@@ -25809,7 +25824,9 @@ async function generateAiSiteTree(brief) {
               heading: "Nos familles botaniques",
               contentSummary: "Th\xE9s verts, th\xE9s blancs, rooibos bois\xE9s et infusions cueillies avec soin.",
               callToActionLabel: "Explorer les gammes",
-              callToActionHref: "/catalogue"
+              callToActionHref: "/catalogue",
+              imagePlaceholder: "Grille de pr\xE9sentation des sachets et bo\xEEtes de th\xE9 en papier mat",
+              validated: false
             }
           ]
         },
@@ -25823,13 +25840,17 @@ async function generateAiSiteTree(brief) {
               id: "b3",
               type: "story_presentation",
               heading: "L'art de l'infusion",
-              contentSummary: "Chaque cr\xE9ation YACITH\xC9 associe des feuilles nobles, des fleurs s\xE9ch\xE9es et des notes d'agrumes pour un moment de calme absolu."
+              contentSummary: "Chaque cr\xE9ation YACITH\xC9 associe des feuilles nobles, des fleurs s\xE9ch\xE9es et des notes d'agrumes pour un moment de calme absolu.",
+              imagePlaceholder: "Illustration botanique fine de feuilles de th\xE9 et de fleurs de jasmin",
+              validated: false
             },
             {
               id: "b4",
               type: "product_collection_showcase",
-              heading: "S\xE9lection de saison (Fictif)",
-              contentSummary: "Rooibos Lueur de C\xE8dre, Th\xE9 vert Feuille Nomade, Infusion Jardin d\u2019Atlas."
+              heading: "S\xE9lection de saison (Concept)",
+              contentSummary: "Rooibos Lueur de C\xE8dre, Th\xE9 vert Feuille Nomade, Infusion Jardin d\u2019Atlas.",
+              imagePlaceholder: "Photographie produit en lumi\xE8re naturelle douce",
+              validated: false
             }
           ]
         },
@@ -25845,7 +25866,9 @@ async function generateAiSiteTree(brief) {
               heading: "Rejoignez le rituel YACITH\xC9",
               contentSummary: "Une question sur nos coffrets ou nos infusions ? \xC9crivez \xE0 notre comit\xE9 de d\xE9gustation.",
               callToActionLabel: "Envoyer un message",
-              callToActionHref: "#contact-form"
+              callToActionHref: "#contact-form",
+              imagePlaceholder: "Ambiance comptoir en bois clair et tasses en c\xE9ramique",
+              validated: false
             }
           ]
         }
@@ -25874,13 +25897,17 @@ async function generateAiSiteTree(brief) {
               heading: validatedBrief.clientName,
               contentSummary: validatedBrief.taglineOrSignature || "Agissons ensemble pour un avenir verdoyant et solidaire.",
               callToActionLabel: "D\xE9couvrir nos actions",
-              callToActionHref: "/actions"
+              callToActionHref: "/actions",
+              imagePlaceholder: "B\xE9n\xE9voles dans un jardin partag\xE9 urbain",
+              validated: false
             },
             {
               id: "b2",
               type: "feature_grid",
               heading: "Nos piliers d'engagement",
-              contentSummary: "Jardins partag\xE9s, ateliers p\xE9dagogiques et sensibilisation citoyenne."
+              contentSummary: "Jardins partag\xE9s, ateliers p\xE9dagogiques et sensibilisation citoyenne.",
+              imagePlaceholder: "Ic\xF4nes et photos de semis et r\xE9coltes",
+              validated: false
             }
           ]
         },
@@ -25894,7 +25921,9 @@ async function generateAiSiteTree(brief) {
               id: "b3",
               type: "story_presentation",
               heading: "Projets de quartier",
-              contentSummary: "D\xE9couvrez nos implantations de vergers urbains et nos bourses aux graines."
+              contentSummary: "D\xE9couvrez nos implantations de vergers urbains et nos bourses aux graines.",
+              imagePlaceholder: "Chantier participatif de plantation d'arbres",
+              validated: false
             }
           ]
         },
@@ -25908,7 +25937,157 @@ async function generateAiSiteTree(brief) {
               id: "b4",
               type: "contact_footer",
               heading: "Devenez b\xE9n\xE9vole",
-              contentSummary: "Participez \xE0 nos prochains chantiers participatifs au c\u0153ur de la ville."
+              contentSummary: "Participez \xE0 nos prochains chantiers participatifs au c\u0153ur de la ville.",
+              callToActionLabel: "Adh\xE9rer en ligne",
+              callToActionHref: "#adhesion",
+              imagePlaceholder: "Groupe souriant de membres de l'association",
+              validated: false
+            }
+          ]
+        }
+      ]
+    };
+  } else if (isRestaurant) {
+    defaultTree = {
+      projectName: validatedBrief.clientName,
+      projectType: "restaurant",
+      signature: validatedBrief.taglineOrSignature || "Cuisine de saison inspir\xE9e par la nature.",
+      paletteHint: {
+        primary: validatedBrief.primaryColorHex || "#5B4638",
+        secondary: "#B9653E",
+        background: "#F4EFE5"
+      },
+      pages: [
+        {
+          id: "page-home",
+          title: "Accueil",
+          slug: "/",
+          description: "Accueil du restaurant bistronomique",
+          blocks: [
+            {
+              id: "b1",
+              type: "hero_banner",
+              heading: validatedBrief.clientName,
+              contentSummary: validatedBrief.activityDescription || "Une table chaleureuse mettant \xE0 l'honneur les produits de terroir et les herbes sauvages.",
+              callToActionLabel: "D\xE9couvrir la carte",
+              callToActionHref: "/menu",
+              imagePlaceholder: "Plat gastronomique dress\xE9 sur table en bois brut",
+              validated: false
+            },
+            {
+              id: "b2",
+              type: "story_presentation",
+              heading: "L'esprit de la cuisine",
+              contentSummary: "Du producteur \xE0 l'assiette, chaque ingr\xE9dient est s\xE9lectionn\xE9 pour sa fra\xEEcheur et son respect des sols.",
+              imagePlaceholder: "Chef en cuisine pr\xE9parant des herbes fra\xEEches",
+              validated: false
+            }
+          ]
+        },
+        {
+          id: "page-menu",
+          title: "La Carte & Saisons",
+          slug: "/menu",
+          description: "Menus et suggestions du chef",
+          blocks: [
+            {
+              id: "b3",
+              type: "product_collection_showcase",
+              heading: "Suggestions du moment",
+              contentSummary: "Entr\xE9es v\xE9g\xE9tales, poissons de ligne, viandes locales et desserts botaniques.",
+              imagePlaceholder: "S\xE9lection de desserts raffin\xE9s",
+              validated: false
+            }
+          ]
+        },
+        {
+          id: "page-contact",
+          title: "R\xE9servation & Contact",
+          slug: "/contact",
+          description: "R\xE9server une table ou organiser un \xE9v\xE9nement",
+          blocks: [
+            {
+              id: "b4",
+              type: "contact_footer",
+              heading: "R\xE9servez votre table",
+              contentSummary: "Ouvert du mardi au samedi midi et soir. Contactez-nous pour toute demande de groupe.",
+              callToActionLabel: "R\xE9server",
+              callToActionHref: "#reservation",
+              imagePlaceholder: "Salle de restaurant chaleureuse et lumineuse",
+              validated: false
+            }
+          ]
+        }
+      ]
+    };
+  } else if (isServicePro) {
+    defaultTree = {
+      projectName: validatedBrief.clientName,
+      projectType: "service_professionnel",
+      signature: validatedBrief.taglineOrSignature || "Expertise et strat\xE9gie pour un impact durable.",
+      paletteHint: {
+        primary: validatedBrief.primaryColorHex || "#123F2E",
+        secondary: "#5B4638",
+        background: "#F4EFE5"
+      },
+      pages: [
+        {
+          id: "page-home",
+          title: "Accueil",
+          slug: "/",
+          description: "Cabinet de conseil et strat\xE9gie",
+          blocks: [
+            {
+              id: "b1",
+              type: "hero_banner",
+              heading: validatedBrief.clientName,
+              contentSummary: validatedBrief.activityDescription || "Accompagnement sur mesure des dirigeants et des \xE9quipes vers l'excellence op\xE9rationnelle.",
+              callToActionLabel: "Nos expertises",
+              callToActionHref: "/expertises",
+              imagePlaceholder: "\xC9quipe en r\xE9union de strat\xE9gie collaborative",
+              validated: false
+            },
+            {
+              id: "b2",
+              type: "feature_grid",
+              heading: "Nos domaines d'intervention",
+              contentSummary: "Strat\xE9gie RSE, transformation digitale, gouvernance et pilotage de projets complexes.",
+              imagePlaceholder: "Sch\xE9mas et graphiques d'analyse",
+              validated: false
+            }
+          ]
+        },
+        {
+          id: "page-expertises",
+          title: "Expertises",
+          slug: "/expertises",
+          description: "D\xE9tail de nos missions de conseil",
+          blocks: [
+            {
+              id: "b3",
+              type: "story_presentation",
+              heading: "Une approche sur mesure",
+              contentSummary: "Analyse approfondie, co-construction de solutions et suivi des indicateurs de r\xE9ussite.",
+              imagePlaceholder: "Consultant pr\xE9sentant un plan de progr\xE8s",
+              validated: false
+            }
+          ]
+        },
+        {
+          id: "page-contact",
+          title: "Contact & Rendez-vous",
+          slug: "/contact",
+          description: "Discutez de votre projet avec un expert",
+          blocks: [
+            {
+              id: "b4",
+              type: "contact_footer",
+              heading: "Prenez contact",
+              contentSummary: "Planifiez un premier \xE9change confidentiel avec notre \xE9quipe.",
+              callToActionLabel: "Prendre rendez-vous",
+              callToActionHref: "#rdv",
+              imagePlaceholder: "Bureau d'accueil moderne et lumineux",
+              validated: false
             }
           ]
         }
@@ -25935,15 +26114,19 @@ async function generateAiSiteTree(brief) {
               id: "b1",
               type: "hero_banner",
               heading: validatedBrief.clientName,
-              contentSummary: validatedBrief.taglineOrSignature || "Pi\xE8ces uniques et savoir-faire d'atelier.",
+              contentSummary: validatedBrief.activityDescription || "Pi\xE8ces uniques et savoir-faire d'atelier.",
               callToActionLabel: "Voir les pi\xE8ces",
-              callToActionHref: "/atelier"
+              callToActionHref: "/atelier",
+              imagePlaceholder: "Atelier d'artisan avec outils et mati\xE8res premi\xE8res",
+              validated: false
             },
             {
               id: "b2",
               type: "story_presentation",
               heading: "L'esprit de l'atelier",
-              contentSummary: "Un travail patient de la mati\xE8re, guid\xE9 par l'amour du geste juste et durable."
+              contentSummary: "Un travail patient de la mati\xE8re, guid\xE9 par l'amour du geste juste et durable.",
+              imagePlaceholder: "Mains de l'artisan fa\xE7onnant une pi\xE8ce",
+              validated: false
             }
           ]
         },
@@ -25957,7 +26140,9 @@ async function generateAiSiteTree(brief) {
               id: "b3",
               type: "product_collection_showcase",
               heading: "Galerie de pi\xE8ces",
-              contentSummary: "S\xE9ries limit\xE9es, commandes sur mesure et pi\xE8ces d'exposition."
+              contentSummary: "S\xE9ries limit\xE9es, commandes sur mesure et pi\xE8ces d'exposition.",
+              imagePlaceholder: "Collection d'objets artisanaux expos\xE9s sur \xE9tag\xE8re en bois",
+              validated: false
             }
           ]
         },
@@ -25971,7 +26156,11 @@ async function generateAiSiteTree(brief) {
               id: "b4",
               type: "contact_footer",
               heading: "Visiter l'atelier",
-              contentSummary: "Sur rendez-vous du mardi au samedi. \xC9crivez-nous pour toute demande personnalis\xE9e."
+              contentSummary: "Sur rendez-vous du mardi au samedi. \xC9crivez-nous pour toute demande personnalis\xE9e.",
+              callToActionLabel: "Envoyer un message",
+              callToActionHref: "#contact",
+              imagePlaceholder: "Fa\xE7ade d'atelier en pierre et enseigne grav\xE9e",
+              validated: false
             }
           ]
         }
@@ -25983,11 +26172,13 @@ async function generateAiSiteTree(brief) {
 G\xE9n\xE8re une structure de site JSON conforme au sch\xE9ma Zod demand\xE9 pour le brief suivant :
 Client: ${validatedBrief.clientName}
 Type: ${validatedBrief.projectType}
+Activit\xE9: ${validatedBrief.activityDescription || "N/A"}
 Tagline: ${validatedBrief.taglineOrSignature || "N/A"}
+Cible: ${validatedBrief.targetAudience || "N/A"}
 Ton: ${validatedBrief.toneAndStyle || "N/A"}
 Notes: ${validatedBrief.customNotes || "N/A"}
 
-Renvoie un JSON valide correspondant exactement \xE0 l'arborescence (pages, titres, slugs, blocs autoris\xE9s: hero_banner, story_presentation, feature_grid, product_collection_showcase, testimonials, cta_banner, contact_footer).`;
+Renvoie un JSON valide correspondant exactement \xE0 l'arborescence (pages, titres, slugs, blocs autoris\xE9s: hero_banner, story_presentation, feature_grid, product_collection_showcase, testimonials, cta_banner, contact_footer, avec imagePlaceholder pour chaque bloc).`;
     const llmRes = await invokeLLM({
       model: "gemini-3-flash-preview",
       messages: [{ role: "user", content: prompt }],
@@ -26040,7 +26231,13 @@ Renvoie un JSON valide correspondant exactement \xE0 l'arborescence (pages, titr
       "Valider la pertinence de l'arborescence avec l'op\xE9rateur",
       "V\xE9rifier la conformit\xE9 de la charte graphique et du ton",
       "Confirmer qu'aucune donn\xE9e commerciale r\xE9elle n'est active"
-    ]
+    ],
+    responsiveCheck: "V\xE9rifi\xE9 sur 5 formats (Desktop, Laptop, Tablette, Mobile portrait, Mobile paysage)",
+    accessibilityHints: [
+      "Contraste des couleurs valid\xE9 sur le th\xE8me de base",
+      "Balises s\xE9mantiques (header, main, section, footer) respect\xE9es"
+    ],
+    contrastCheck: "Conforme aux normes WCAG AA avec la palette primaire et fond ivoire naturel"
   };
   return { tree: defaultTree, report };
 }

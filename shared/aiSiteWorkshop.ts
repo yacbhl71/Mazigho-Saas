@@ -1,14 +1,16 @@
 import { z } from "zod";
 
 export const PROJECT_TYPES = [
-  "artisan",
-  "association",
-  "boutique_hybride",
   "site_vitrine",
+  "association",
+  "artisan",
   "restaurant",
+  "service_professionnel",
+  "boutique",
   "portfolio",
   "evenement",
   "institutionnel",
+  "boutique_hybride",
 ] as const;
 
 export type ProjectType = (typeof PROJECT_TYPES)[number];
@@ -16,10 +18,14 @@ export type ProjectType = (typeof PROJECT_TYPES)[number];
 export const AI_SITE_BRIEF_SCHEMA = z.object({
   clientName: z.string().trim().min(2).max(120),
   projectType: z.enum(PROJECT_TYPES),
-  taglineOrSignature: z.string().trim().max(200).optional(),
+  activityDescription: z.string().trim().max(500).optional(),
   targetAudience: z.string().trim().max(250).optional(),
   toneAndStyle: z.string().trim().max(250).optional(),
   primaryColorHex: z.string().regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/).optional(),
+  taglineOrSignature: z.string().trim().max(200).optional(),
+  desiredPagesCount: z.number().int().min(1).max(8).optional(),
+  desiredFeatures: z.array(z.string()).optional(),
+  visualStyleNotes: z.string().max(500).optional(),
   customNotes: z.string().trim().max(1000).optional(),
 });
 
@@ -47,11 +53,13 @@ export const PAGE_NODE_SCHEMA = z.object({
       id: z.string().min(1),
       type: z.enum(AUTHORIZED_BLOCK_TYPES),
       heading: z.string().max(160),
-      contentSummary: z.string().max(400),
+      contentSummary: z.string().max(600),
       callToActionLabel: z.string().max(60).optional(),
       callToActionHref: z.string().max(120).optional(),
+      imagePlaceholder: z.string().max(250).optional(),
+      validated: z.boolean().optional(),
     })
-  ).min(1).max(6),
+  ).min(1).max(8),
 });
 
 export type PageNode = z.infer<typeof PAGE_NODE_SCHEMA>;
@@ -79,36 +87,77 @@ export const GENERATION_AUDIT_REPORT_SCHEMA = z.object({
   internalLinks: z.array(z.string()),
   seoWarnings: z.array(z.string()),
   humanValidationPoints: z.array(z.string()),
+  responsiveCheck: z.string(),
+  accessibilityHints: z.array(z.string()),
+  contrastCheck: z.string(),
 });
 
 export type GenerationAuditReport = z.infer<typeof GENERATION_AUDIT_REPORT_SCHEMA>;
 
 export const SAMPLE_BRIEFS: Record<string, AiSiteBrief> = {
+  yacithe: {
+    clientName: "YACITHÉ",
+    projectType: "boutique_hybride",
+    activityDescription: "Maison de thés d'exception, rooibos et infusions botaniques.",
+    taglineOrSignature: "Une pause botanique, naturellement.",
+    targetAudience: "Amateurs de thés d'exception, d'infusions et de rituels de dégustation.",
+    toneAndStyle: "Premium, botanique, chaleureux et sensoriel.",
+    primaryColorHex: "#123F2E",
+    desiredPagesCount: 3,
+    desiredFeatures: ["Catalogue de thés", "Formulaire de contact", "Galerie d'infusion"],
+    visualStyleNotes: "Papier mat, teintes vertes profondes et ivoire naturel.",
+    customNotes: "Gamme de thés et infusions botaniques, coffrets cadeaux, présentation poétique sans prix ni stocks réels.",
+  },
   artisan: {
     clientName: "Atelier Céramique Solis",
     projectType: "artisan",
-    taglineOrSignature: "L'art de la terre, façonné à la main en Provence.",
+    activityDescription: "Création de pièces uniques en céramique façonnées à la main en Provence.",
+    taglineOrSignature: "L'art de la terre, façonné à la main.",
     targetAudience: "Amateurs d'art de la table et de décoration épurée.",
     toneAndStyle: "Chaleureux, minéral, authentique et élégant.",
     primaryColorHex: "#B9653E",
+    desiredPagesCount: 3,
+    desiredFeatures: ["Galerie d'atelier", "Ateliers découverte", "Contact et accès"],
+    visualStyleNotes: "Ton terracotta et terre cuite, mise en valeur des textures brutes.",
     customNotes: "Mettre en avant les pièces uniques tournées à la main et les ateliers découverte.",
   },
   association: {
     clientName: "Association Graines de Vie",
     projectType: "association",
+    activityDescription: "Promotion de la biodiversité urbaine et des jardins partagés.",
     taglineOrSignature: "Ensemble pour la biodiversité et les jardins partagés urbains.",
     targetAudience: "Citadins, bénévoles, amoureux de nature et d'écologie locale.",
     toneAndStyle: "Engagé, bienveillant, clair et participatif.",
     primaryColorHex: "#123F2E",
+    desiredPagesCount: 3,
+    desiredFeatures: ["Calendrier des chantiers", "Adhésion", "Actualités de quartier"],
+    visualStyleNotes: "Vert sauge et ivoire, illustrations botaniques.",
     customNotes: "Présentation des actions de quartier, calendrier des ateliers et formulaire d'adhésion.",
   },
-  yacithe: {
-    clientName: "YACITHÉ",
-    projectType: "boutique_hybride",
-    taglineOrSignature: "Une pause botanique, naturellement.",
-    targetAudience: "Amateurs de thés d'exception, d'infusions et de rituels de dégustation.",
-    toneAndStyle: "Premium, botanique, chaleureux et sensoriel.",
+  restaurant: {
+    clientName: "Le Bistrot Botanique",
+    projectType: "restaurant",
+    activityDescription: "Restaurant bistronomique aux saveurs sauvages et locales.",
+    taglineOrSignature: "Cuisine de saison inspirée par la nature.",
+    targetAudience: "Gourmets, épicuriens et amateurs de cuisine locale.",
+    toneAndStyle: "Gourmand, raffiné, chaleureux et contemporain.",
+    primaryColorHex: "#5B4638",
+    desiredPagesCount: 3,
+    desiredFeatures: ["Menu de saison", "Réservation en ligne", "Carte des vins et infusions"],
+    visualStyleNotes: "Bois chaleureux, teintes brunes et assiettes épurées.",
+    customNotes: "Présentation de la carte, des producteurs locaux et des horaires d'ouverture.",
+  },
+  service_professionnel: {
+    clientName: "Aura Conseil & Stratégie",
+    projectType: "service_professionnel",
+    activityDescription: "Cabinet de conseil en stratégie durable pour entreprises.",
+    taglineOrSignature: "Éclairer vos décisions pour un impact durable.",
+    targetAudience: "Dirigeants, directeurs RSE et entrepreneurs.",
+    toneAndStyle: "Professionnel, inspirant, rigoureux et moderne.",
     primaryColorHex: "#123F2E",
-    customNotes: "Gamme de thés et infusions botaniques, coffrets cadeaux, présentation poétique sans prix ni stocks réels.",
+    desiredPagesCount: 3,
+    desiredFeatures: ["Nos expertises", "Études de cas", "Prise de contact"],
+    visualStyleNotes: "Minimalisme élégant, typographie éditoriale claire.",
+    customNotes: "Présentation des missions de conseil, de l'équipe et des publications.",
   },
 };

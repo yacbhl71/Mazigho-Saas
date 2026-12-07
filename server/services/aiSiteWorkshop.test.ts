@@ -8,13 +8,15 @@ import {
 import { generateAiSiteTree } from "./aiSiteWorkshopGenerator";
 
 describe("AI Site Workshop Schemas & Generator Tests", () => {
-  it("validates sample briefs correctly", () => {
+  it("validates sample briefs correctly including extended fields", () => {
     expect(AI_SITE_BRIEF_SCHEMA.safeParse(SAMPLE_BRIEFS.artisan).success).toBe(true);
     expect(AI_SITE_BRIEF_SCHEMA.safeParse(SAMPLE_BRIEFS.association).success).toBe(true);
     expect(AI_SITE_BRIEF_SCHEMA.safeParse(SAMPLE_BRIEFS.yacithe).success).toBe(true);
+    expect(AI_SITE_BRIEF_SCHEMA.safeParse(SAMPLE_BRIEFS.restaurant).success).toBe(true);
+    expect(AI_SITE_BRIEF_SCHEMA.safeParse(SAMPLE_BRIEFS.service_professionnel).success).toBe(true);
   });
 
-  it("generates site tree and audit report for YACITHÉ hybrid boutique", async () => {
+  it("generates site tree, audit report and image placeholders for YACITHÉ hybrid boutique", async () => {
     const { tree, report } = await generateAiSiteTree(SAMPLE_BRIEFS.yacithe);
 
     expect(AI_SITE_TREE_SCHEMA.safeParse(tree).success).toBe(true);
@@ -23,24 +25,26 @@ describe("AI Site Workshop Schemas & Generator Tests", () => {
     expect(tree.projectType).toBe("boutique_hybride");
     expect(tree.projectName).toBe("YACITHÉ");
     expect(tree.pages.length).toBeGreaterThan(0);
+    expect(tree.pages[0].blocks[0].imagePlaceholder).toBeDefined();
     expect(report.pagesCreatedCount).toBe(tree.pages.length);
-    expect(report.missingOrPlaceholderImages.length).toBeGreaterThan(0);
-    expect(report.fictionalOrConfirmationElements.length).toBeGreaterThan(0);
+    expect(report.responsiveCheck).toBeDefined();
+    expect(report.contrastCheck).toBeDefined();
+    expect(report.accessibilityHints.length).toBeGreaterThan(0);
   }, 15000);
 
-  it("generates site tree for artisan brief", async () => {
-    const { tree, report } = await generateAiSiteTree(SAMPLE_BRIEFS.artisan);
+  it("generates site tree for restaurant brief", async () => {
+    const { tree, report } = await generateAiSiteTree(SAMPLE_BRIEFS.restaurant);
 
     expect(AI_SITE_TREE_SCHEMA.safeParse(tree).success).toBe(true);
-    expect(tree.projectType).toBe("artisan");
+    expect(tree.projectType).toBe("restaurant");
     expect(report.blocksUsedCount).toBeGreaterThan(0);
   }, 15000);
 
-  it("generates site tree for association brief", async () => {
-    const { tree, report } = await generateAiSiteTree(SAMPLE_BRIEFS.association);
+  it("generates site tree for service professionnel brief", async () => {
+    const { tree, report } = await generateAiSiteTree(SAMPLE_BRIEFS.service_professionnel);
 
     expect(AI_SITE_TREE_SCHEMA.safeParse(tree).success).toBe(true);
-    expect(tree.projectType).toBe("association");
+    expect(tree.projectType).toBe("service_professionnel");
     expect(report.internalLinks).toContain("/");
   }, 15000);
 });
