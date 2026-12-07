@@ -26167,8 +26167,10 @@ async function generateAiSiteTree(brief) {
       ]
     };
   }
-  try {
-    const prompt = `Tu es un architecte web et designer senior pour MAZIGHO Studio.
+  const isTestRuntime = process.env.NODE_ENV === "test" || process.env.VITEST === "true";
+  if (!isTestRuntime && ENV.forgeApiKey.trim().length > 0) {
+    try {
+      const prompt = `Tu es un architecte web et designer senior pour MAZIGHO Studio.
 G\xE9n\xE8re une structure de site JSON conforme au sch\xE9ma Zod demand\xE9 pour le brief suivant :
 Client: ${validatedBrief.clientName}
 Type: ${validatedBrief.projectType}
@@ -26179,33 +26181,34 @@ Ton: ${validatedBrief.toneAndStyle || "N/A"}
 Notes: ${validatedBrief.customNotes || "N/A"}
 
 Renvoie un JSON valide correspondant exactement \xE0 l'arborescence (pages, titres, slugs, blocs autoris\xE9s: hero_banner, story_presentation, feature_grid, product_collection_showcase, testimonials, cta_banner, contact_footer, avec imagePlaceholder pour chaque bloc).`;
-    const llmRes = await invokeLLM({
-      model: "gemini-3-flash-preview",
-      messages: [{ role: "user", content: prompt }],
-      responseFormat: { type: "json_object" }
-    });
-    const rawText = llmRes.choices?.[0]?.message?.content;
-    if (typeof rawText === "string") {
-      const extractJson = (text4) => {
-        let cleaned = text4.trim();
-        if (cleaned.startsWith("```")) {
-          cleaned = cleaned.replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/, "").trim();
+      const llmRes = await invokeLLM({
+        model: "gemini-3-flash-preview",
+        messages: [{ role: "user", content: prompt }],
+        responseFormat: { type: "json_object" }
+      });
+      const rawText = llmRes.choices?.[0]?.message?.content;
+      if (typeof rawText === "string") {
+        const extractJson = (text4) => {
+          let cleaned = text4.trim();
+          if (cleaned.startsWith("```")) {
+            cleaned = cleaned.replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/, "").trim();
+          }
+          const firstBrace = cleaned.indexOf("{");
+          const lastBrace = cleaned.lastIndexOf("}");
+          if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+            cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+          }
+          return JSON.parse(cleaned);
+        };
+        const parsed = extractJson(rawText);
+        const validated = AI_SITE_TREE_SCHEMA.safeParse(parsed);
+        if (validated.success) {
+          defaultTree = validated.data;
         }
-        const firstBrace = cleaned.indexOf("{");
-        const lastBrace = cleaned.lastIndexOf("}");
-        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-          cleaned = cleaned.substring(firstBrace, lastBrace + 1);
-        }
-        return JSON.parse(cleaned);
-      };
-      const parsed = extractJson(rawText);
-      const validated = AI_SITE_TREE_SCHEMA.safeParse(parsed);
-      if (validated.success) {
-        defaultTree = validated.data;
       }
+    } catch (err) {
+      console.warn("[AiSiteWorkshopGenerator] LLM refinement skipped, using deterministic structured template:", err);
     }
-  } catch (err) {
-    console.warn("[AiSiteWorkshopGenerator] LLM refinement skipped, using deterministic structured template:", err);
   }
   const totalPages = defaultTree.pages.length;
   const totalBlocks = defaultTree.pages.reduce((acc, p) => acc + p.blocks.length, 0);
@@ -26245,6 +26248,7 @@ var init_aiSiteWorkshopGenerator = __esm({
   "server/services/aiSiteWorkshopGenerator.ts"() {
     "use strict";
     init_llm();
+    init_env();
     init_aiSiteWorkshop();
   }
 });

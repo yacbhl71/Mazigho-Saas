@@ -1,4 +1,5 @@
 import { invokeLLM } from "../_core/llm";
+import { ENV } from "../_core/env";
 import {
   AI_SITE_BRIEF_SCHEMA,
   AI_SITE_TREE_SCHEMA,
@@ -397,8 +398,12 @@ export async function generateAiSiteTree(brief: AiSiteBrief): Promise<{ tree: Ai
     };
   }
 
-  // Try LLM refinement if possible
-  try {
+  // Try remote LLM refinement only when a provider is configured. Without a
+  // key, invokeLLM falls through to an external endpoint, which makes offline
+  // runs and automated tests unnecessarily slow before using the same fallback.
+  const isTestRuntime = process.env.NODE_ENV === "test" || process.env.VITEST === "true";
+  if (!isTestRuntime && ENV.forgeApiKey.trim().length > 0) {
+    try {
     const prompt = `Tu es un architecte web et designer senior pour MAZIGHO Studio.
 Génère une structure de site JSON conforme au schéma Zod demandé pour le brief suivant :
 Client: ${validatedBrief.clientName}
@@ -437,8 +442,9 @@ Renvoie un JSON valide correspondant exactement à l'arborescence (pages, titres
         defaultTree = validated.data;
       }
     }
-  } catch (err) {
-    console.warn("[AiSiteWorkshopGenerator] LLM refinement skipped, using deterministic structured template:", err);
+    } catch (err) {
+      console.warn("[AiSiteWorkshopGenerator] LLM refinement skipped, using deterministic structured template:", err);
+    }
   }
 
   const totalPages = defaultTree.pages.length;
