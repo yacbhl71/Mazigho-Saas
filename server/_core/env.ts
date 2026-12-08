@@ -1,13 +1,22 @@
 import { MANUS_APP_ID } from "@shared/const";
 
-export const ENV = {
-  appId: MANUS_APP_ID,
-  cookieSecret:
+function resolveCookieSecret() {
+  const configuredSecret =
     process.env.SESSION_SECRET?.trim() ||
     process.env.JWT_SECRET?.trim() ||
     process.env.SECRET_KEY?.trim() ||
-    process.env.COOKIE_SECRET?.trim() ||
-    "mazigho-universal-session-secret-key-2026-studio-v1",
+    process.env.COOKIE_SECRET?.trim();
+
+  if (configuredSecret) return configuredSecret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET is required in production");
+  }
+  return "mazigho-local-development-session-secret";
+}
+
+export const ENV = {
+  appId: MANUS_APP_ID,
+  cookieSecret: resolveCookieSecret(),
   databaseUrl: process.env.DATABASE_URL ?? "",
   oAuthServerUrl:
     process.env.OAUTH_SERVER_URL ??
@@ -25,3 +34,28 @@ export const ENV = {
   screenshotBuilderModel: process.env.SCREENSHOT_BUILDER_MODEL ?? "",
   screenshotBuilderAllowedModels: process.env.SCREENSHOT_BUILDER_ALLOWED_MODELS ?? "",
 };
+
+export function getRuntimeConfigStatus() {
+  return {
+    sessionSecretConfigured: Boolean(
+      process.env.SESSION_SECRET?.trim() ||
+        process.env.JWT_SECRET?.trim() ||
+        process.env.SECRET_KEY?.trim() ||
+        process.env.COOKIE_SECRET?.trim()
+    ),
+    databaseConfigured: Boolean(process.env.DATABASE_URL?.trim()),
+  };
+}
+
+export function assertProductionRuntimeConfig() {
+  const status = getRuntimeConfigStatus();
+  if (process.env.NODE_ENV !== "production") return status;
+
+  const missing: string[] = [];
+  if (!status.sessionSecretConfigured) missing.push("SESSION_SECRET");
+  if (!status.databaseConfigured) missing.push("DATABASE_URL");
+  if (missing.length > 0) {
+    throw new Error(`Missing required production configuration: ${missing.join(", ")}`);
+  }
+  return status;
+}

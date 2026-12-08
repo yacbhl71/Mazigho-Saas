@@ -17,6 +17,7 @@ import { configuredOwnerAccessRepair } from "../ownerAccessRepair";
 import { registerCloneImportRoute } from "../services/import-router";
 import { registerPaymentHostBridgeRoute } from "../paymentHostBridge";
 import { registerInventorySyncRoute } from "../inventorySyncRoute";
+import { assertProductionRuntimeConfig, getRuntimeConfigStatus } from "./env";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -81,7 +82,13 @@ export function configureApi(targetApp: Express = app) {
   configureFrontendCors(targetApp);
   targetApp.use(securityHeaders);
   targetApp.get("/health", (_req, res) => {
-    res.status(200).json({ ok: true, service: "mazigho-backend" });
+    const config = getRuntimeConfigStatus();
+    const ok = config.sessionSecretConfigured && config.databaseConfigured;
+    res.status(ok || process.env.NODE_ENV !== "production" ? 200 : 503).json({
+      ok,
+      service: "mazigho-backend",
+      config,
+    });
   });
   targetApp.use(configuredOwnerAccessRepair);
   targetApp.use("/generated", express.static(path.join(process.cwd(), "public/generated")));
@@ -118,6 +125,7 @@ export function configureApi(targetApp: Express = app) {
 }
 
 export async function startProductionServer() {
+  assertProductionRuntimeConfig();
   const server = createServer(app);
   configureApi(app);
   serveStatic(app);
