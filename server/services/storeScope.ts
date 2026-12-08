@@ -71,5 +71,8 @@ export function mayUsePlatformStoreFallback(host: string, primaryDomain: string)
     || /^mazigho-shop-[a-z0-9-]+\.vercel\.app$/.test(normalizedHost);
   const isCloudRunPreviewAlias = normalizedHost.endsWith(".run.app")
     || normalizedHost.endsWith(".usercontent.goog");
-  return !normalizedHost || isPrimaryAlias || isStudioHost(normalizedHost) || isLocalDevelopment || isProjectVercelAlias || isCloudRunPreviewAlias;
+  // Cloudflare Pages staging aliases for the dedicated preview project only.
+  // Do not treat arbitrary *.pages.dev hosts as platform hosts.
+  const isCloudflarePagesPreviewAlias = /^(?:[a-z0-9-]+\.)?mazigho-studio-preview-2026\.pages\.dev$/.test(normalizedHost);
+  return !normalizedHost || isPrimaryAlias || isStudioHost(normalizedHost) || isLocalDevelopment || isProjectVercelAlias || isCloudRunPreviewAlias || isCloudflarePagesPreviewAlias;
 }

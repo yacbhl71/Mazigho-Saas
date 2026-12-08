@@ -16,7 +16,10 @@ describe("store scope", () => {
     expect(mayUsePlatformStoreFallback("studio.mazigho.ch", "mazigho.ch")).toBe(true);
     expect(mayUsePlatformStoreFallback("mazigho-shop.vercel.app", "www.mazigho.ch")).toBe(true);
     expect(mayUsePlatformStoreFallback("mazigho-shop-pr-123.vercel.app", "www.mazigho.ch")).toBe(true);
+    expect(mayUsePlatformStoreFallback("feat-ai-site-workshop-advanc.mazigho-studio-preview-2026.pages.dev", "www.mazigho.ch")).toBe(true);
+    expect(mayUsePlatformStoreFallback("mazigho-studio-preview-2026.pages.dev", "www.mazigho.ch")).toBe(true);
     expect(mayUsePlatformStoreFallback("animalerie.mazigho.ch", "www.mazigho.ch")).toBe(false);
+    expect(mayUsePlatformStoreFallback("other-project.pages.dev", "www.mazigho.ch")).toBe(false);
     expect(mayUsePlatformStoreFallback("inconnu.exemple.ch", "www.mazigho.ch")).toBe(false);
   });
 
