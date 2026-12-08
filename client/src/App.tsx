@@ -453,7 +453,8 @@ function Router() {
   const isStudioHost =
     currentHostname === "studio.mazigho.com" ||
     currentHostname === "studio.mazigho.ch" ||
-    currentHostname === "mazigho-studio-preview-2026.pages.dev";
+    currentHostname === "mazigho-studio-preview-2026.pages.dev" ||
+    currentHostname.endsWith(".mazigho-studio-preview-2026.pages.dev");
   const isIndependentBuilderHost = currentHostname === "builder.mazigho.com" || currentHostname === "builder.mazigho.ch";
   const isSaasLandingHost = currentHostname === "pro.mazigho.com" || currentHostname === "pro.mazigho.ch";
   const isPrimaryMazighoHost = currentHostname === "mazigho.ch" || currentHostname === "www.mazigho.ch";
