@@ -87,11 +87,16 @@ async function renderCanvasFallbackImage(prompt: string, width: number, height: 
   const ctx = canvas.getContext("2d");
 
   // Determine color theme based on prompt keywords
+  const isCeramic = /céramique|ceramic|poterie|pottery|argile|terre cuite|atelier céram/i.test(prompt);
   const isWarm = /warm|soft|douce|chaleureuse|prairie|enfant|nature/i.test(prompt);
   const isBold = /bold|affirmée|contraste|sombre/i.test(prompt);
 
   const grad = ctx.createLinearGradient(0, 0, width, height);
-  if (isWarm) {
+  if (isCeramic) {
+    grad.addColorStop(0, "#F6E7D3");
+    grad.addColorStop(0.55, "#E8C5A8");
+    grad.addColorStop(1, "#C8784A");
+  } else if (isWarm) {
     grad.addColorStop(0, "#fef3c7"); // Amber warm
     grad.addColorStop(0.5, "#fed7aa"); // Orange soft
     grad.addColorStop(1, "#f472b6"); // Pink golden hour
@@ -107,6 +112,35 @@ async function renderCanvasFallbackImage(prompt: string, width: number, height: 
 
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
+
+  if (isCeramic) {
+    // The deterministic fallback remains visibly on-theme when image providers
+    // are unavailable: a quiet pottery studio scene with clay vessels.
+    ctx.fillStyle = "rgba(91, 56, 40, 0.18)";
+    ctx.fillRect(0, height * 0.78, width, height * 0.22);
+    ctx.fillStyle = "#A95836";
+    ctx.fillRect(0, height * 0.78, width, Math.max(3, height * 0.012));
+
+    const drawVessel = (x: number, y: number, vesselWidth: number, vesselHeight: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x - vesselWidth * 0.28, y);
+      ctx.bezierCurveTo(x - vesselWidth * 0.22, y + vesselHeight * 0.18, x - vesselWidth * 0.48, y + vesselHeight * 0.78, x - vesselWidth * 0.36, y + vesselHeight);
+      ctx.bezierCurveTo(x - vesselWidth * 0.12, y + vesselHeight * 1.08, x + vesselWidth * 0.12, y + vesselHeight * 1.08, x + vesselWidth * 0.36, y + vesselHeight);
+      ctx.bezierCurveTo(x + vesselWidth * 0.48, y + vesselHeight * 0.78, x + vesselWidth * 0.22, y + vesselHeight * 0.18, x + vesselWidth * 0.28, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 239, 218, 0.55)";
+      ctx.beginPath();
+      ctx.ellipse(x, y, vesselWidth * 0.28, Math.max(5, vesselWidth * 0.06), 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    drawVessel(width * 0.27, height * 0.46, width * 0.25, height * 0.25, "#B9653E");
+    drawVessel(width * 0.52, height * 0.38, width * 0.31, height * 0.34, "#8E4938");
+    drawVessel(width * 0.76, height * 0.5, width * 0.22, height * 0.21, "#D28A5E");
+    return canvas.toBuffer("image/jpeg");
+  }
 
   // Artistic background elements
   ctx.save();
