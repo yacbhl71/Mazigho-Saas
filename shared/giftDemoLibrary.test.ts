@@ -10,20 +10,40 @@ import {
 } from "./giftDemoLibrary";
 
 describe("gift demo library", () => {
-  it("expose sept kits cohérents avec trois catégories, trois fiches et neuf variantes", () => {
+  it("expose huit kits cohérents avec leurs catégories, trois fiches et neuf variantes", () => {
+    const expectedCategoryCounts = {
+      pet: 3,
+      creative: 3,
+      fashion: 3,
+      jewelry: 3,
+      beauty: 3,
+      home: 3,
+      local_market: 5,
+      gourmet: 3,
+    } as const;
+    const expectedProductCounts = {
+      pet: 3,
+      creative: 3,
+      fashion: 3,
+      jewelry: 3,
+      beauty: 3,
+      home: 3,
+      local_market: 5,
+      gourmet: 3,
+    } as const;
     expect(giftDemoLibraryKits.map(kit => kit.id)).toEqual(giftDemoLibraryKitIds);
     expect(new Set(giftDemoLibraryKits.map(kit => kit.setupKey)).size).toBe(giftDemoLibraryKits.length);
 
     for (const kit of giftDemoLibraryKits) {
-      expect(kit.categories.length).toBeGreaterThan(0);
-      expect(getGiftDemoLibraryProductCount(kit)).toBeGreaterThan(0);
-      expect(getGiftDemoLibraryVariantCount(kit)).toBeGreaterThan(0);
+      expect(kit.categories).toHaveLength(expectedCategoryCounts[kit.id]);
+      expect(getGiftDemoLibraryProductCount(kit)).toBe(expectedProductCounts[kit.id]);
+      expect(getGiftDemoLibraryVariantCount(kit)).toBe(expectedProductCounts[kit.id] * 3);
 
       for (const product of kit.products) {
         expect(kit.categories.map(category => category.slug)).toContain(product.categorySlug);
         expect(product.name).toMatch(/^Démonstration —/);
-        expect(product.description.length).toBeGreaterThan(0);
-        expect(product.longDescription).toMatch(/fictif|fictive|fictives|atelier|maquette|données|exemples|fiche/);
+        expect(product.description).toContain("tester");
+        expect(product.longDescription).toContain("fictif");
         expect(product.imageUrl).toMatch(/^https:\/\/files\.manuscdn\.com\//);
         expect(product.priceCents).toBeGreaterThan(0);
         expect(product.originalPriceCents).toBeGreaterThan(product.priceCents);

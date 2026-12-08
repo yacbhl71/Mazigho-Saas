@@ -245,8 +245,10 @@ export async function generateAiSiteTreeVariants(brief: AiSiteBrief): Promise<Ai
     };
   }
 
-  // Try LLM enhancement for variants if possible
-  try {
+  // Keep unit tests deterministic and offline; production may still refine with the LLM.
+  const shouldRefineWithLlm = process.env.NODE_ENV !== "test" && process.env.VITEST !== "true";
+  if (shouldRefineWithLlm) {
+    try {
     const prompt = `Tu es un architecte web senior pour MAZIGHO Studio.
 Génère deux variantes de structure JSON (variantA: storytelling, variantB: conversion directe) pour le brief :
 Client: ${validatedBrief.clientName}
@@ -284,8 +286,9 @@ Renvoie un JSON valide avec les clés { "variantA": {projectName, projectType, s
         treeB = valB.data;
       }
     }
-  } catch (err) {
-    console.warn("[AiSiteWorkshopGenerator] LLM variants refinement skipped, using deterministic A/B templates:", err);
+    } catch (err) {
+      console.warn("[AiSiteWorkshopGenerator] LLM variants refinement skipped, using deterministic A/B templates:", err);
+    }
   }
 
   const totalPages = Math.max(treeA.pages.length, treeB.pages.length);
