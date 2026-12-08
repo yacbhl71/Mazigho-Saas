@@ -1888,10 +1888,10 @@ export default function AdminStudioVisualBuilder() {
     const sanitizedHtml = sanitizeImportedVisualHtml(html);
     const sanitizedCss = sanitizeImportedVisualCss(css);
     const mergedCss = [sanitizedHtml.extractedCss, sanitizedCss.css].filter(Boolean).join("\n\n");
-    editor.setComponents(sanitizedHtml.html);
     if (mergedCss) {
       editor.setStyle(editor.getStyle() + "\n" + mergedCss);
     }
+    editor.setComponents(sanitizedHtml.html);
     setHasUnsavedChanges(true);
     setPreflightChecked(false);
   };
