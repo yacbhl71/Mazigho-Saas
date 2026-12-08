@@ -46,6 +46,7 @@ function configureFrontendCors(targetApp: Express) {
     .split(",")
     .map(origin => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
+  const cloudflarePreviewOrigin = "mazigho-studio-preview-2026.pages.dev";
   // These are the first-party frontend origins. Keep this explicit so the
   // independently hosted Studio frontend continues to reach Railway even if
   // an environment variable is temporarily stale during a domain cutover.
@@ -60,8 +61,21 @@ function configureFrontendCors(targetApp: Express) {
   const allowedOrigins = new Set([...configuredOrigins, ...firstPartyOrigins, ...developmentOrigins]);
 
   targetApp.use((req, res, next) => {
-    const requestOrigin = req.headers.origin;
-    if (typeof requestOrigin === "string" && allowedOrigins.has(requestOrigin.replace(/\/$/, ""))) {
+    const requestOrigin = req.headers.origin?.replace(/\/$/, "");
+    let isAllowedOrigin = typeof requestOrigin === "string" && allowedOrigins.has(requestOrigin);
+    if (typeof requestOrigin === "string") {
+      try {
+        const parsedOrigin = new URL(requestOrigin);
+        const isCloudflarePreview =
+          parsedOrigin.protocol === "https:" &&
+          (parsedOrigin.hostname === cloudflarePreviewOrigin ||
+            parsedOrigin.hostname.endsWith(`.${cloudflarePreviewOrigin}`));
+        isAllowedOrigin ||= isCloudflarePreview;
+      } catch {
+        isAllowedOrigin = false;
+      }
+    }
+    if (isAllowedOrigin && typeof requestOrigin === "string") {
       res.setHeader("Access-Control-Allow-Origin", requestOrigin);
       res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Mazigho-Session, X-Mazigho-Setup-Store-Id, X-Mazigho-Store-Host");
