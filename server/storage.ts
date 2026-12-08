@@ -118,7 +118,7 @@ async function buildDownloadUrl(baseUrl: string, relKey: string, apiKey: string)
     headers: buildAuthHeaders(apiKey),
   });
   if (!response.ok) throw new Error(`Storage download URL failed (${response.status}).`);
-  return (await response.json()).url;
+  return normalizeStoragePublicUrl((await response.json()).url, baseUrl);
 }
 
 function toFormData(data: Buffer | Uint8Array | string, contentType: string, fileName: string): FormData {
@@ -174,7 +174,12 @@ export async function storagePut(
       const message = await response.text().catch(() => response.statusText);
       throw new Error(`Storage upload failed (${response.status} ${response.statusText}): ${message}`);
     }
-    const url = normalizeStoragePublicUrl((await response.json()).url, baseUrl);
+    // The upload response may contain the upload/proxy route itself (or a
+    // relative legacy path), which is not necessarily a browser-readable
+    // public asset URL. Resolve the freshly stored key through the dedicated
+    // public download-url endpoint before returning it to the client.
+    await response.json();
+    const url = await buildDownloadUrl(baseUrl, key, apiKey);
     return { key, url };
   }
 

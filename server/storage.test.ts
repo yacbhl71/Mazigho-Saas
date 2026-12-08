@@ -29,6 +29,27 @@ describe("storefront storage", () => {
     );
   });
 
+  it("returns the public download URL after a legacy upload", async () => {
+    delete process.env.BLOB_READ_WRITE_TOKEN;
+    delete process.env.BLOB_STORE_ID;
+    const originalFetch = global.fetch;
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ url: "/v1/storage/upload/result" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ url: "https://cdn.example.test/generated/image.png" }), { status: 200 }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await expect(storagePut("generated/image.png", Buffer.from("image"), "image/png")).resolves.toEqual({
+      key: "generated/image.png",
+      url: "https://cdn.example.test/generated/image.png",
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, expect.any(URL), expect.objectContaining({
+      method: "GET",
+      headers: { Authorization: expect.stringMatching(/^Bearer .+$/) },
+    }));
+
+    global.fetch = originalFetch;
+  });
+
   it("uses Vercel Blob when a project token is configured", async () => {
     process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_test";
     blob.put.mockResolvedValue({ url: "https://blob.vercel-storage.com/owner-storefront/22/logo.webp" });
