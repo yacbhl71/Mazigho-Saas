@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const blob = vi.hoisted(() => ({ put: vi.fn(), list: vi.fn() }));
 vi.mock("@vercel/blob", () => ({ put: blob.put, list: blob.list }));
 
-import { DEFAULT_STORE_MEDIA_QUOTA_BYTES, getStoreMediaUsage, storagePut } from "./storage";
+import { DEFAULT_STORE_MEDIA_QUOTA_BYTES, getStoreMediaUsage, normalizeStoragePublicUrl, storagePut } from "./storage";
 
 describe("storefront storage", () => {
   const originalBlobToken = process.env.BLOB_READ_WRITE_TOKEN;
@@ -18,6 +18,15 @@ describe("storefront storage", () => {
     if (originalOidcToken === undefined) delete process.env.VERCEL_OIDC_TOKEN;
     else process.env.VERCEL_OIDC_TOKEN = originalOidcToken;
     vi.clearAllMocks();
+  });
+
+  it("normalizes a legacy relative media URL against the storage endpoint", () => {
+    expect(normalizeStoragePublicUrl("/v1/storage/file/generated/image.jpg", "https://forge.example.test")).toBe(
+      "https://forge.example.test/v1/storage/file/generated/image.jpg"
+    );
+    expect(normalizeStoragePublicUrl("https://cdn.example.test/generated/image.jpg", "https://forge.example.test")).toBe(
+      "https://cdn.example.test/generated/image.jpg"
+    );
   });
 
   it("uses Vercel Blob when a project token is configured", async () => {

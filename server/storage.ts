@@ -92,6 +92,14 @@ function ensureTrailingSlash(value: string): string {
   return value.endsWith("/") ? value : `${value}/`;
 }
 
+export function normalizeStoragePublicUrl(rawUrl: string, baseUrl: string): string {
+  const value = String(rawUrl ?? "").trim();
+  if (!value) throw new Error("Storage upload returned an empty URL.");
+  const resolved = new URL(value, ensureTrailingSlash(baseUrl));
+  if (resolved.protocol !== "https:") throw new Error("Storage upload returned an unsafe URL.");
+  return resolved.toString();
+}
+
 function normalizeKey(relKey: string): string {
   return relKey.replace(/^\/+/, "");
 }
@@ -166,7 +174,7 @@ export async function storagePut(
       const message = await response.text().catch(() => response.statusText);
       throw new Error(`Storage upload failed (${response.status} ${response.statusText}): ${message}`);
     }
-    const url = (await response.json()).url;
+    const url = normalizeStoragePublicUrl((await response.json()).url, baseUrl);
     return { key, url };
   }
 
