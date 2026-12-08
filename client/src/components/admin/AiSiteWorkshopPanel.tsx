@@ -190,7 +190,18 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
     setImageLoadingState((prev) => ({ ...prev, [blockKey]: true }));
     setImageErrorState((prev) => ({ ...prev, [blockKey]: "" }));
 
-    const prompt = placeholderText || `Visuel professionnel, style ${tone || "premium"}, ambiance ${clientName}, ${activityDescription || projectType}`;
+    const block = activeEditableTree?.pages[pageIdx]?.blocks[blockIdx];
+    const prompt = [
+      "Créer une illustration éditoriale cohérente avec l’identité visuelle du projet, sans texte, sans logo et sans interface.",
+      `Projet : ${clientName}.`,
+      `Activité : ${activityDescription || projectType}.`,
+      `Bloc : ${block?.heading || "section principale"}.`,
+      `Contenu du bloc : ${block?.contentSummary || "présentation de l’offre"}.`,
+      placeholderText ? `Intention visuelle : ${placeholderText}.` : "",
+      `Direction artistique : ${tone || "premium, chaleureux et éditorial"}.`,
+      `Palette dominante : ${primaryColorHex}.`,
+      "L’image doit représenter concrètement l’activité et rester adaptée à une page web professionnelle.",
+    ].filter(Boolean).join(" ").slice(0, 500);
 
     try {
       const res = await generateImageMutation.mutateAsync({ prompt });
@@ -775,8 +786,13 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
                               {b.imageUrl && (
                                 <div className="relative rounded-lg overflow-hidden border border-slate-200 max-h-40 bg-slate-100 flex items-center justify-center">
                                   <img src={b.imageUrl} alt={b.heading} className="object-cover w-full h-32" />
-                                  <span className="absolute bottom-1 right-1 bg-black/70 text-white text-[9px] px-1.5 py-0.5 rounded">Généré par IA</span>
+                                  <span className="absolute bottom-1 right-1 bg-black/70 text-white text-[9px] px-1.5 py-0.5 rounded">Généré par IA · à valider</span>
                                 </div>
+                              )}
+                              {b.imageUrl && (
+                                <p className="text-[10px] text-slate-500 italic">
+                                  Image présente dans le brouillon local. Elle apparaîtra dans le canvas après validation humaine et importation du brouillon.
+                                </p>
                               )}
                             </div>
                           </div>
