@@ -1566,8 +1566,8 @@ export const adminRouter = router({
       }),
       generateBlockImage: platformProcedure.input(z.object({ prompt: z.string().min(3).max(500) })).mutation(async ({ input }) => {
         try {
-          const generated = await generateImage({ prompt: input.prompt });
-          return { url: generated.url };
+          const generated = await generateImage({ prompt: input.prompt, includeDataUrl: true });
+          return { url: generated.dataUrl || generated.url };
         } catch (err: any) {
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `Échec de la génération d'image IA : ${err?.message || "Service indisponible"}` });
         }

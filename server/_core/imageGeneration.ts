@@ -14,6 +14,7 @@ export type GenerateImageOptions = {
   prompt: string;
   model?: ImageGenerationModel;
   quality?: ImageGenerationQuality;
+  includeDataUrl?: boolean;
   originalImages?: Array<{
     url?: string;
     b64Json?: string;
@@ -23,6 +24,7 @@ export type GenerateImageOptions = {
 
 export type GenerateImageResponse = {
   url?: string;
+  dataUrl?: string;
 };
 
 type ForgeImageResponse = {
@@ -51,7 +53,11 @@ function parseGeneratedImage(body: ForgeImageResponse) {
   return { buffer: Buffer.from(base64.replace(/^data:[^;]+;base64,/, ""), "base64"), mimeType };
 }
 
-async function persistGeneratedImage(body: ForgeImageResponse): Promise<GenerateImageResponse> {
+function buildDataUrl(buffer: Buffer, mimeType: string): string {
+  return `data:${mimeType};base64,${buffer.toString("base64")}`;
+}
+
+async function persistGeneratedImage(body: ForgeImageResponse, includeDataUrl = false): Promise<GenerateImageResponse> {
   const sourceUrl = body.data?.[0]?.url;
   if (sourceUrl) {
     const source = new URL(sourceUrl);
@@ -66,13 +72,13 @@ async function persistGeneratedImage(body: ForgeImageResponse): Promise<Generate
     if (buffer.length > MAX_GENERATED_IMAGE_BYTES) throw new Error("Generated image exceeds the size limit");
     const extension = mimeType === "image/jpeg" ? "jpg" : "png";
     const { url } = await storagePut(`generated/${Date.now()}.${extension}`, buffer, mimeType);
-    return { url };
+    return { url, ...(includeDataUrl ? { dataUrl: buildDataUrl(buffer, mimeType) } : {}) };
   }
 
   const image = parseGeneratedImage(body);
   const extension = image.mimeType === "image/jpeg" ? "jpg" : "png";
   const { url } = await storagePut(`generated/${Date.now()}.${extension}`, image.buffer, image.mimeType);
-  return { url };
+  return { url, ...(includeDataUrl ? { dataUrl: buildDataUrl(image.buffer, image.mimeType) } : {}) };
 }
 
 async function renderCanvasFallbackImage(prompt: string, width: number, height: number): Promise<Buffer> {
@@ -181,7 +187,7 @@ async function generateGeminiImage(cleanPrompt: string, isHero: boolean, isStory
   return null;
 }
 
-async function generateFreeDiffusionImage(prompt: string): Promise<GenerateImageResponse> {
+async function generateFreeDiffusionImage(prompt: string, includeDataUrl = false): Promise<GenerateImageResponse> {
   const isHero = /wide|horizontal|hero/i.test(prompt);
   const isStory = /vertical|story/i.test(prompt);
   const width = isHero ? 1200 : isStory ? 768 : 1024;
@@ -197,7 +203,7 @@ async function generateFreeDiffusionImage(prompt: string): Promise<GenerateImage
       if (existing.length > 5000) {
         const targetFilename = `generated/${Date.now()}.jpg`;
         const { url: storedUrl } = await storagePut(targetFilename, existing, "image/jpeg");
-        return { url: storedUrl };
+        return { url: storedUrl, ...(includeDataUrl ? { dataUrl: buildDataUrl(existing, "image/jpeg") } : {}) };
       }
     } catch {
       // proceed to live generation
@@ -222,7 +228,7 @@ async function generateFreeDiffusionImage(prompt: string): Promise<GenerateImage
   const geminiBuffer = await generateGeminiImage(cleanPrompt, isHero, isStory);
   if (geminiBuffer) {
     const { url: storedUrl } = await storagePut(`generated/${Date.now()}.jpg`, geminiBuffer, "image/jpeg");
-    return { url: storedUrl };
+    return { url: storedUrl, ...(includeDataUrl ? { dataUrl: buildDataUrl(geminiBuffer, "image/jpeg") } : {}) };
   }
 
   // 2. Second attempt: High-fidelity diffusion pipeline with watermark removal
@@ -242,7 +248,7 @@ async function generateFreeDiffusionImage(prompt: string): Promise<GenerateImage
         // Strip any watermark watermark completely
         const cleanedBuffer = await removeWatermark(rawBuffer);
         const { url: storedUrl } = await storagePut(`generated/${Date.now()}.jpg`, cleanedBuffer, "image/jpeg");
-        return { url: storedUrl };
+        return { url: storedUrl, ...(includeDataUrl ? { dataUrl: buildDataUrl(cleanedBuffer, "image/jpeg") } : {}) };
       }
     }
   } catch (fetchErr) {
@@ -252,7 +258,7 @@ async function generateFreeDiffusionImage(prompt: string): Promise<GenerateImage
   // 3. Canvas emergency fallback
   const fallbackBuffer = await renderCanvasFallbackImage(prompt, width, height);
   const { url: storedUrl } = await storagePut(`generated/${Date.now()}.jpg`, fallbackBuffer, "image/jpeg");
-  return { url: storedUrl };
+  return { url: storedUrl, ...(includeDataUrl ? { dataUrl: buildDataUrl(fallbackBuffer, "image/jpeg") } : {}) };
 }
 
 export async function generateImage(options: GenerateImageOptions): Promise<GenerateImageResponse> {
@@ -282,14 +288,14 @@ export async function generateImage(options: GenerateImageOptions): Promise<Gene
         if (response.status === 404) continue;
         if (!response.ok) continue;
 
-        return await persistGeneratedImage(await response.json() as ForgeImageResponse);
+        return await persistGeneratedImage(await response.json() as ForgeImageResponse, options.includeDataUrl);
       }
     } catch (err) {
       console.warn("[generateImage] Remote Forge API error, using direct diffusion fallback:", err);
     }
   }
 
-  return generateFreeDiffusionImage(options.prompt);
+  return generateFreeDiffusionImage(options.prompt, options.includeDataUrl);
 }
 
 export async function listImageModels(): Promise<{ models: Array<{ model: string; id: string }> }> {

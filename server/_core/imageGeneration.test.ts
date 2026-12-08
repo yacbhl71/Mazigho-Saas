@@ -31,6 +31,18 @@ describe("image generation helper", () => {
     expect(storage.storagePut).toHaveBeenCalledWith(expect.stringMatching(/^generated\//), Buffer.from("image-data"), "image/png");
   });
 
+  it("can return an embeddable data URL for the Atelier IA", async () => {
+    global.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      data: [{ b64_json: Buffer.from("image-data").toString("base64"), mime_type: "image/png" }],
+    }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
+    storage.storagePut.mockResolvedValue({ url: "https://storage.example.test/generated/image.png" });
+
+    await expect(generateImage({ prompt: "A bright creative atelier", includeDataUrl: true })).resolves.toMatchObject({
+      url: "https://storage.example.test/generated/image.png",
+      dataUrl: `data:image/png;base64,${Buffer.from("image-data").toString("base64")}`,
+    });
+  });
+
   it("downloads a generated URL into managed storage", async () => {
     global.fetch = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [{ url: "https://images.example.test/generated.png" }] }), { status: 200 }))
