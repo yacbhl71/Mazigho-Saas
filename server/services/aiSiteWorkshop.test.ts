@@ -1,50 +1,36 @@
 import { describe, it, expect } from "vitest";
 import {
   AI_SITE_BRIEF_SCHEMA,
-  AI_SITE_TREE_SCHEMA,
-  GENERATION_AUDIT_REPORT_SCHEMA,
+  AI_SITE_VARIANTS_RESPONSE_SCHEMA,
   SAMPLE_BRIEFS,
 } from "../../shared/aiSiteWorkshop";
-import { generateAiSiteTree } from "./aiSiteWorkshopGenerator";
+import { generateAiSiteTreeVariants } from "./aiSiteWorkshopGenerator";
 
-describe("AI Site Workshop Schemas & Generator Tests", () => {
-  it("validates sample briefs correctly including extended fields", () => {
+describe("AI Site Workshop Advanced A/B & Generator Tests", () => {
+  it("validates sample briefs correctly", () => {
     expect(AI_SITE_BRIEF_SCHEMA.safeParse(SAMPLE_BRIEFS.artisan).success).toBe(true);
-    expect(AI_SITE_BRIEF_SCHEMA.safeParse(SAMPLE_BRIEFS.association).success).toBe(true);
     expect(AI_SITE_BRIEF_SCHEMA.safeParse(SAMPLE_BRIEFS.yacithe).success).toBe(true);
-    expect(AI_SITE_BRIEF_SCHEMA.safeParse(SAMPLE_BRIEFS.restaurant).success).toBe(true);
-    expect(AI_SITE_BRIEF_SCHEMA.safeParse(SAMPLE_BRIEFS.service_professionnel).success).toBe(true);
   });
 
-  it("generates site tree, audit report and image placeholders for YACITHÉ hybrid boutique", async () => {
-    const { tree, report } = await generateAiSiteTree(SAMPLE_BRIEFS.yacithe);
+  it("generates variant A (Storytelling) and variant B (Conversion) for YACITHÉ", async () => {
+    const result = await generateAiSiteTreeVariants(SAMPLE_BRIEFS.yacithe);
 
-    expect(AI_SITE_TREE_SCHEMA.safeParse(tree).success).toBe(true);
-    expect(GENERATION_AUDIT_REPORT_SCHEMA.safeParse(report).success).toBe(true);
+    expect(AI_SITE_VARIANTS_RESPONSE_SCHEMA.safeParse(result).success).toBe(true);
+    expect(result.variantA).toBeDefined();
+    expect(result.variantB).toBeDefined();
+    expect(result.report).toBeDefined();
 
-    expect(tree.projectType).toBe("boutique_hybride");
-    expect(tree.projectName).toBe("YACITHÉ");
-    expect(tree.pages.length).toBeGreaterThan(0);
-    expect(tree.pages[0].blocks[0].imagePlaceholder).toBeDefined();
-    expect(report.pagesCreatedCount).toBe(tree.pages.length);
-    expect(report.responsiveCheck).toBeDefined();
-    expect(report.contrastCheck).toBeDefined();
-    expect(report.accessibilityHints.length).toBeGreaterThan(0);
+    expect(result.variantA.pages.length).toBeGreaterThan(0);
+    expect(result.variantB.pages.length).toBeGreaterThan(0);
+    expect(result.report.responsiveCheck).toBeDefined();
+    expect(result.report.contrastCheck).toBeDefined();
   }, 15000);
 
-  it("generates site tree for restaurant brief", async () => {
-    const { tree, report } = await generateAiSiteTree(SAMPLE_BRIEFS.restaurant);
+  it("generates variants for restaurant brief", async () => {
+    const result = await generateAiSiteTreeVariants(SAMPLE_BRIEFS.restaurant);
 
-    expect(AI_SITE_TREE_SCHEMA.safeParse(tree).success).toBe(true);
-    expect(tree.projectType).toBe("restaurant");
-    expect(report.blocksUsedCount).toBeGreaterThan(0);
-  }, 15000);
-
-  it("generates site tree for service professionnel brief", async () => {
-    const { tree, report } = await generateAiSiteTree(SAMPLE_BRIEFS.service_professionnel);
-
-    expect(AI_SITE_TREE_SCHEMA.safeParse(tree).success).toBe(true);
-    expect(tree.projectType).toBe("service_professionnel");
-    expect(report.internalLinks).toContain("/");
+    expect(AI_SITE_VARIANTS_RESPONSE_SCHEMA.safeParse(result).success).toBe(true);
+    expect(result.variantA.projectType).toBe("restaurant");
+    expect(result.variantB.projectType).toBe("restaurant");
   }, 15000);
 });

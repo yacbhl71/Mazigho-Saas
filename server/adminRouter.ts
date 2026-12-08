@@ -4,7 +4,7 @@ import Stripe from "stripe";
 import { adminProcedure, catalogEditorProcedure, orderOperatorProcedure, platformProcedure, protectedProcedure, router } from "./_core/trpc";
 import * as db from "./db";
 import { AI_SITE_BRIEF_SCHEMA } from "../shared/aiSiteWorkshop";
-import { generateAiSiteTree } from "./services/aiSiteWorkshopGenerator";
+import { generateAiSiteTreeVariants } from "./services/aiSiteWorkshopGenerator";
 import { SUPPORT_IMPERSONATION_COOKIE_NAME } from "../shared/const";
 import { getSupportImpersonationCookieOptions } from "./_core/cookies";
 import { sdk } from "./_core/sdk";
@@ -1562,7 +1562,15 @@ export const adminRouter = router({
   studio: router({
     aiSiteWorkshop: router({
       generateTree: platformProcedure.input(AI_SITE_BRIEF_SCHEMA).mutation(async ({ input }) => {
-        return await generateAiSiteTree(input);
+        return await generateAiSiteTreeVariants(input);
+      }),
+      generateBlockImage: platformProcedure.input(z.object({ prompt: z.string().min(3).max(500) })).mutation(async ({ input }) => {
+        try {
+          const generated = await generateImage({ prompt: input.prompt });
+          return { url: generated.url };
+        } catch (err: any) {
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `Échec de la génération d'image IA : ${err?.message || "Service indisponible"}` });
+        }
       }),
     }),
     clonerStatus: platformProcedure.query(() => getClonerStatus()),

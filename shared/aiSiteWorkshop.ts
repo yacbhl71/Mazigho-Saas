@@ -57,6 +57,8 @@ export const PAGE_NODE_SCHEMA = z.object({
       callToActionLabel: z.string().max(60).optional(),
       callToActionHref: z.string().max(120).optional(),
       imagePlaceholder: z.string().max(250).optional(),
+      imageUrl: z.string().url().optional(),
+      imageGenerated: z.boolean().optional(),
       validated: z.boolean().optional(),
     })
   ).min(1).max(8),
@@ -78,21 +80,26 @@ export const AI_SITE_TREE_SCHEMA = z.object({
 
 export type AiSiteTree = z.infer<typeof AI_SITE_TREE_SCHEMA>;
 
-export const GENERATION_AUDIT_REPORT_SCHEMA = z.object({
-  pagesCreatedCount: z.number().int().nonnegative(),
-  blocksUsedCount: z.number().int().nonnegative(),
-  generatedContentSummary: z.string(),
-  missingOrPlaceholderImages: z.array(z.string()),
-  fictionalOrConfirmationElements: z.array(z.string()),
-  internalLinks: z.array(z.string()),
-  seoWarnings: z.array(z.string()),
-  humanValidationPoints: z.array(z.string()),
-  responsiveCheck: z.string(),
-  accessibilityHints: z.array(z.string()),
-  contrastCheck: z.string(),
+export const AI_SITE_VARIANTS_RESPONSE_SCHEMA = z.object({
+  variantA: AI_SITE_TREE_SCHEMA, // Storytelling approach
+  variantB: AI_SITE_TREE_SCHEMA, // Direct conversion approach
+  report: z.object({
+    pagesCreatedCount: z.number().int().nonnegative(),
+    blocksUsedCount: z.number().int().nonnegative(),
+    generatedContentSummary: z.string(),
+    missingOrPlaceholderImages: z.array(z.string()),
+    fictionalOrConfirmationElements: z.array(z.string()),
+    internalLinks: z.array(z.string()),
+    seoWarnings: z.array(z.string()),
+    humanValidationPoints: z.array(z.string()),
+    responsiveCheck: z.string(),
+    accessibilityHints: z.array(z.string()),
+    contrastCheck: z.string(),
+  }),
 });
 
-export type GenerationAuditReport = z.infer<typeof GENERATION_AUDIT_REPORT_SCHEMA>;
+export type AiSiteVariantsResponse = z.infer<typeof AI_SITE_VARIANTS_RESPONSE_SCHEMA>;
+export type GenerationAuditReport = AiSiteVariantsResponse["report"];
 
 export const SAMPLE_BRIEFS: Record<string, AiSiteBrief> = {
   yacithe: {
@@ -132,7 +139,7 @@ export const SAMPLE_BRIEFS: Record<string, AiSiteBrief> = {
     desiredPagesCount: 3,
     desiredFeatures: ["Calendrier des chantiers", "Adhésion", "Actualités de quartier"],
     visualStyleNotes: "Vert sauge et ivoire, illustrations botaniques.",
-    customNotes: "Présentation des actions de quartier, calendrier des ateliers et formulaire d'adhésion.",
+    customNotes: "Présentation de la quartier, calendrier des ateliers et formulaire d'adhésion.",
   },
   restaurant: {
     clientName: "Le Bistrot Botanique",
