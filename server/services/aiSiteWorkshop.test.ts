@@ -119,8 +119,8 @@ describe("AI Site Workshop Advanced A/B, Dossier Exports & Safeguard Tests", () 
       projectType: "site_vitrine",
       paletteHint: { primary: "#123F2E", secondary: "#B9653E", background: "#F4EFE5" },
       pages: [
-        { id: "home", title: "Accueil", slug: "/", blocks: [{ id: "hero", type: "hero_banner", heading: "Accueil", contentSummary: "Présentation", callToActionHref: "/contact", imagePlaceholder: "Image à choisir" }] },
-        { id: "contact", title: "Contact", slug: "/contact", blocks: [{ id: "contact-block", type: "contact_footer", heading: "Contact", contentSummary: "Écrivez-nous" }] },
+        { id: "home", title: "Accueil", slug: "/", blocks: [{ id: "hero", type: "hero_banner", heading: "Accueil", contentSummary: "Présentation", callToActionHref: "/contact", imagePlaceholder: "Image à choisir", validated: true }] },
+        { id: "contact", title: "Contact", slug: "/contact", blocks: [{ id: "contact-block", type: "contact_footer", heading: "Contact", contentSummary: "Écrivez-nous", validated: true }] },
       ],
     });
 

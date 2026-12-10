@@ -149,6 +149,7 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
 
   const activeEditableTree = activeVariantTab === "variantA" ? editableTreeA : editableTreeB;
   const activeQualityGate = activeEditableTree ? evaluateAiSiteTreeQuality(activeEditableTree) : null;
+  const hasStructuralBlockers = Boolean(activeQualityGate?.blockers.some((issue) => issue.code !== "human_validation_required"));
 
   const setActiveEditableTree = (updater: (prev: AiSiteTree | null) => AiSiteTree | null) => {
     if (activeVariantTab === "variantA") {
@@ -846,7 +847,7 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
               <input
                 type="checkbox"
                 checked={operatorValidated}
-                disabled={activeQualityGate?.status === "blocked"}
+                disabled={hasStructuralBlockers}
                 onChange={(e) => setOperatorValidated(e.target.checked)}
                 className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500"
               />
@@ -857,7 +858,7 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
 
             <button
               type="button"
-              disabled={!operatorValidated || activeQualityGate?.status === "blocked"}
+              disabled={!operatorValidated || hasStructuralBlockers || activeQualityGate?.blockers.some((issue) => issue.code === "human_validation_required")}
               onClick={handleOpenInCanvas}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-slate-950 hover:bg-slate-800 disabled:opacity-40 text-white rounded-xl font-bold text-xs transition-colors shadow-md"
             >

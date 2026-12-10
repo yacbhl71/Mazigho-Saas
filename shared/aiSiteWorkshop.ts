@@ -153,6 +153,7 @@ export function evaluateAiSiteTreeQuality(tree: AiSiteTree): QualityGateResult {
       const blockPath = `${pagePath}.blocks[${blockIndex}]`;
       if (!block.heading.trim()) addBlocker("empty_heading", "Le titre de section est vide.", blockPath);
       if (!block.contentSummary.trim()) addBlocker("empty_content", "Le contenu de section est vide.", blockPath);
+      if (block.validated !== true) addBlocker("human_validation_required", "Validation humaine explicite requise pour ce bloc avant import.", blockPath);
       if (!block.imageUrl && !block.imagePlaceholder) {
         addWarning("missing_image", "Aucune image ni placeholder explicite.", blockPath);
       } else if (!block.imageUrl) {
