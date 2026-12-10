@@ -128,4 +128,27 @@ describe("AI Site Workshop Advanced A/B, Dossier Exports & Safeguard Tests", () 
     expect(result.status).toBe("warning");
     expect(result.warnings.some((issue) => issue.code === "placeholder_image")).toBe(true);
   });
+
+  it("blocks unsafe image URLs and warns about insufficient palette contrast", () => {
+    const result = evaluateAiSiteTreeQuality({
+      projectName: "Projet visuel",
+      projectType: "site_vitrine",
+      paletteHint: { primary: "#777777", secondary: "#888888", background: "#FFFFFF" },
+      pages: [{
+        id: "home",
+        title: "Accueil",
+        slug: "/",
+        blocks: [{
+          id: "hero",
+          type: "hero_banner",
+          heading: "Présentation",
+          contentSummary: "Une présentation claire.",
+          imageUrl: "javascript:alert(1)",
+        }],
+      }],
+    });
+
+    expect(result.blockers.some((issue) => issue.code === "unsafe_image_url")).toBe(true);
+    expect(result.warnings.some((issue) => issue.code === "low_contrast")).toBe(true);
+  });
 });

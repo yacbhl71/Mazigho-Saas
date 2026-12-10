@@ -99,6 +99,27 @@ const HEX_COLOR_PATTERN = /^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/;
 const DANGEROUS_CONTENT_PATTERN = /<\/?(script|iframe|object|embed|form)\b|\bon(?:error|load|click|mouseover)\s*=|javascript\s*:/i;
 const UNVERIFIED_COMMERCIAL_PATTERN = /\b(?:\d+(?:[.,]\d{1,2})?\s?(?:CHF|€|EUR)|stock disponible|disponible immédiatement|certifi(?:é|ée|és|ées)|100\s*%\s*naturel|livraison offerte)\b/i;
 
+function relativeLuminance(hex: string): number {
+  const normalized = hex.length === 4
+    ? hex.slice(1).split("").map((value) => `${value}${value}`).join("")
+    : hex.slice(1);
+  const channels = [0, 2, 4].map((index) => parseInt(normalized.slice(index, index + 2), 16) / 255);
+  const linear = channels.map((channel) => channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function contrastRatio(first: string, second: string): number {
+  const firstLuminance = relativeLuminance(first);
+  const secondLuminance = relativeLuminance(second);
+  const lighter = Math.max(firstLuminance, secondLuminance);
+  const darker = Math.min(firstLuminance, secondLuminance);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function isSafeImageUrl(value: string): boolean {
+  return /^(?:https?:\/\/|data:image\/|blob:)/i.test(value.trim());
+}
+
 /**
  * Pure pre-import validation. It intentionally does not claim browser-responsive
  * validation: that remains a human/browser check in the canvas.
@@ -137,6 +158,9 @@ export function evaluateAiSiteTreeQuality(tree: AiSiteTree): QualityGateResult {
       } else if (!block.imageUrl) {
         addWarning("placeholder_image", "Image encore au stade de placeholder.", blockPath);
       }
+      if (block.imageUrl && !isSafeImageUrl(block.imageUrl)) {
+        addBlocker("unsafe_image_url", "URL d’image non autorisée : seuls HTTP(S), data:image et blob sont acceptés.", `${blockPath}.imageUrl`);
+      }
       const searchableContent = [block.heading, block.contentSummary, block.callToActionLabel || "", block.imagePlaceholder || ""].join(" ");
       if (DANGEROUS_CONTENT_PATTERN.test(searchableContent)) {
         addBlocker("dangerous_content", "Contenu HTML, script ou attribut dangereux détecté.", blockPath);
@@ -166,6 +190,14 @@ export function evaluateAiSiteTreeQuality(tree: AiSiteTree): QualityGateResult {
   ] as const;
   for (const [path, value] of colors) {
     if (!HEX_COLOR_PATTERN.test(value)) addBlocker("invalid_color", `Couleur HEX invalide : ${value}.`, path);
+  }
+  if (colors.every(([, value]) => HEX_COLOR_PATTERN.test(value))) {
+    const ratio = contrastRatio(tree.paletteHint.primary, tree.paletteHint.background);
+    if (ratio < 4.5) {
+      addWarning("low_contrast", `Contraste primaire/fond insuffisant pour un texte courant (${ratio.toFixed(2)}:1 ; cible 4.5:1).`, "paletteHint");
+    } else {
+      passed.push(`Contraste primaire/fond de base acceptable (${ratio.toFixed(2)}:1)`);
+    }
   }
   if (tree.pages.length > 0 && tree.pages.every((page) => page.title.trim() && page.blocks.every((block) => block.heading.trim() && block.contentSummary.trim()))) {
     passed.push("Pages, titres de sections et contenus non vides");
