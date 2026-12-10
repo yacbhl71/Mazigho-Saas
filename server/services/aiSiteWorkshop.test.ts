@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   AI_SITE_BRIEF_SCHEMA,
   AI_SITE_VARIANTS_RESPONSE_SCHEMA,
+  evaluateAiSiteTreeQuality,
   SAMPLE_BRIEFS,
   type AiSiteBrief,
 } from "../../shared/aiSiteWorkshop";
@@ -73,5 +74,58 @@ describe("AI Site Workshop Advanced A/B, Dossier Exports & Safeguard Tests", () 
     const canImport = (operatorValidated: boolean) => operatorValidated;
     expect(canImport(false)).toBe(false);
     expect(canImport(true)).toBe(true);
+  });
+
+  it("exposes the corrected YACITHÉ delivery threshold and does not claim responsive validation", async () => {
+    const result = await generateAiSiteTreeVariants(SAMPLE_BRIEFS.yacithe);
+    const summaries = result.variantB.pages.flatMap((page) => page.blocks.map((block) => block.contentSummary)).join(" ");
+    expect(summaries).toContain("80 CHF");
+    expect(summaries).not.toContain("50 CHF");
+    expect(result.report.responsiveCheck).toContain("À vérifier");
+    expect(result.report.qualityGate.responsiveStatus).toBe("à vérifier");
+  });
+
+  it("blocks dangerous content, unknown links, empty sections and invalid colors", () => {
+    const result = evaluateAiSiteTreeQuality({
+      projectName: "Projet test",
+      projectType: "site_vitrine",
+      paletteHint: { primary: "red", secondary: "#123456", background: "#fff" },
+      pages: [{
+        id: "home",
+        title: "Accueil",
+        slug: "/",
+        blocks: [{
+          id: "hero",
+          type: "hero_banner",
+          heading: "<script>alert(1)</script>",
+          contentSummary: "",
+          callToActionHref: "javascript:alert(1)",
+        }],
+      }],
+    });
+
+    expect(result.status).toBe("blocked");
+    expect(result.blockers.map((issue) => issue.code)).toEqual(expect.arrayContaining([
+      "invalid_color",
+      "empty_content",
+      "dangerous_content",
+      "unsafe_link",
+    ]));
+  });
+
+  it("accepts coherent internal links declared by the tree and keeps placeholders as warnings", () => {
+    const result = evaluateAiSiteTreeQuality({
+      projectName: "Projet cohérent",
+      projectType: "site_vitrine",
+      paletteHint: { primary: "#123F2E", secondary: "#B9653E", background: "#F4EFE5" },
+      pages: [
+        { id: "home", title: "Accueil", slug: "/", blocks: [{ id: "hero", type: "hero_banner", heading: "Accueil", contentSummary: "Présentation", callToActionHref: "/contact", imagePlaceholder: "Image à choisir" }] },
+        { id: "contact", title: "Contact", slug: "/contact", blocks: [{ id: "contact-block", type: "contact_footer", heading: "Contact", contentSummary: "Écrivez-nous" }] },
+      ],
+    });
+
+    expect(result.blockers).toHaveLength(0);
+    expect(result.status).toBe("warning");
+    expect(result.warnings.some((issue) => issue.code === "placeholder_image")).toBe(true);
   });
 });

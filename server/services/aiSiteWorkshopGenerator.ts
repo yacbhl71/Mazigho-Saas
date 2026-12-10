@@ -3,6 +3,7 @@ import {
   AI_SITE_BRIEF_SCHEMA,
   AI_SITE_VARIANTS_RESPONSE_SCHEMA,
   AI_SITE_TREE_SCHEMA,
+  evaluateAiSiteTreeQuality,
   type AiSiteBrief,
   type AiSiteVariantsResponse,
   type AiSiteTree,
@@ -116,7 +117,7 @@ export async function generateAiSiteTreeVariants(brief: AiSiteBrief): Promise<Ai
               id: "b1",
               type: "hero_banner",
               heading: "Commandez vos thés d'exception",
-              contentSummary: "Explorez immédiatement nos collections phares et profitez de la livraison offerte dès 50 CHF.",
+              contentSummary: "Explorez immédiatement nos collections phares et profitez de la livraison offerte dès 80 CHF.",
               callToActionLabel: "Voir la boutique",
               callToActionHref: "/catalogue",
               imagePlaceholder: "Grille de produits phares sur fond ivoire épuré",
@@ -293,7 +294,21 @@ Renvoie un JSON valide avec les clés { "variantA": {projectName, projectType, s
 
   const totalPages = Math.max(treeA.pages.length, treeB.pages.length);
   const totalBlocks = treeA.pages.reduce((acc, p) => acc + p.blocks.length, 0) + treeB.pages.reduce((acc, p) => acc + p.blocks.length, 0);
-  const internalLinks = treeA.pages.map(p => p.slug);
+  const qualityA = evaluateAiSiteTreeQuality(treeA);
+  const qualityB = evaluateAiSiteTreeQuality(treeB);
+  const internalLinks = Array.from(new Set([...treeA.pages, ...treeB.pages].map(p => p.slug)));
+  const qualityGate: AiSiteVariantsResponse["report"]["qualityGate"] = {
+    status: qualityA.status === "blocked" || qualityB.status === "blocked"
+      ? "blocked"
+      : qualityA.status === "warning" || qualityB.status === "warning"
+        ? "warning"
+        : "ready",
+    passed: Array.from(new Set([...qualityA.passed, ...qualityB.passed])),
+    warnings: [...qualityA.warnings, ...qualityB.warnings],
+    blockers: [...qualityA.blockers, ...qualityB.blockers],
+    plannedChanges: Array.from(new Set([...qualityA.plannedChanges, ...qualityB.plannedChanges])),
+    responsiveStatus: "à vérifier" as const,
+  };
 
   const report = {
     pagesCreatedCount: totalPages,
@@ -317,12 +332,13 @@ Renvoie un JSON valide avec les clés { "variantA": {projectName, projectType, s
       "Vérifier la conformité de la charte graphique et du ton",
       "Confirmer qu'aucune donnée commerciale réelle n'est active",
     ],
-    responsiveCheck: "Vérifié sur 5 formats (Desktop, Laptop, Tablette, Mobile portrait, Mobile paysage)",
+    responsiveCheck: "À vérifier dans le canvas réel sur desktop, tablette et mobile (aucun test navigateur automatique déclaré).",
     accessibilityHints: [
       "Contraste des couleurs validé sur le thème de base",
       "Balises sémantiques (header, main, section, footer) respectées",
     ],
-    contrastCheck: "Conforme aux normes WCAG AA avec la palette primaire et fond ivoire naturel",
+    contrastCheck: "Pré-contrôle de palette effectué ; contraste réel à confirmer dans le canvas selon les textes et images retenus.",
+    qualityGate,
   };
 
   return { variantA: treeA, variantB: treeB, report };

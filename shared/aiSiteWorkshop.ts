@@ -80,6 +80,111 @@ export const AI_SITE_TREE_SCHEMA = z.object({
 
 export type AiSiteTree = z.infer<typeof AI_SITE_TREE_SCHEMA>;
 
+export type QualityGateIssue = {
+  code: string;
+  message: string;
+  path?: string;
+};
+
+export type QualityGateResult = {
+  status: "ready" | "warning" | "blocked";
+  passed: string[];
+  warnings: QualityGateIssue[];
+  blockers: QualityGateIssue[];
+  plannedChanges: string[];
+  responsiveStatus: "à vérifier";
+};
+
+const HEX_COLOR_PATTERN = /^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/;
+const DANGEROUS_CONTENT_PATTERN = /<\/?(script|iframe|object|embed|form)\b|\bon(?:error|load|click|mouseover)\s*=|javascript\s*:/i;
+const UNVERIFIED_COMMERCIAL_PATTERN = /\b(?:\d+(?:[.,]\d{1,2})?\s?(?:CHF|€|EUR)|stock disponible|disponible immédiatement|certifi(?:é|ée|és|ées)|100\s*%\s*naturel|livraison offerte)\b/i;
+
+/**
+ * Pure pre-import validation. It intentionally does not claim browser-responsive
+ * validation: that remains a human/browser check in the canvas.
+ */
+export function evaluateAiSiteTreeQuality(tree: AiSiteTree): QualityGateResult {
+  const blockers: QualityGateIssue[] = [];
+  const warnings: QualityGateIssue[] = [];
+  const passed: string[] = [];
+  const plannedChanges = [
+    "Sanitiser les textes, URLs et couleurs avant l’insertion dans le canvas.",
+    "Vérifier le rendu réel sur desktop, tablette et mobile dans le canvas.",
+  ];
+  const addBlocker = (code: string, message: string, path?: string) => blockers.push({ code, message, path });
+  const addWarning = (code: string, message: string, path?: string) => warnings.push({ code, message, path });
+
+  const pageSlugs = new Set(tree.pages.map((page) => page.slug));
+  const seenSlugs = new Set<string>();
+  const pageIds = new Set<string>();
+  for (let pageIndex = 0; pageIndex < tree.pages.length; pageIndex += 1) {
+    const page = tree.pages[pageIndex];
+    const pagePath = `pages[${pageIndex}]`;
+    if (pageIds.has(page.id)) addBlocker("duplicate_page_id", `Identifiant de page dupliqué : ${page.id}.`, pagePath);
+    pageIds.add(page.id);
+    if (seenSlugs.has(page.slug)) addBlocker("duplicate_slug", `Slug de page dupliqué : ${page.slug}.`, pagePath);
+    seenSlugs.add(page.slug);
+    if (!page.title.trim()) addBlocker("empty_page_title", "Le titre de page est vide.", pagePath);
+    if (!page.blocks.length) addBlocker("empty_page", "La page ne contient aucun bloc.", pagePath);
+
+    for (let blockIndex = 0; blockIndex < page.blocks.length; blockIndex += 1) {
+      const block = page.blocks[blockIndex];
+      const blockPath = `${pagePath}.blocks[${blockIndex}]`;
+      if (!block.heading.trim()) addBlocker("empty_heading", "Le titre de section est vide.", blockPath);
+      if (!block.contentSummary.trim()) addBlocker("empty_content", "Le contenu de section est vide.", blockPath);
+      if (!block.imageUrl && !block.imagePlaceholder) {
+        addWarning("missing_image", "Aucune image ni placeholder explicite.", blockPath);
+      } else if (!block.imageUrl) {
+        addWarning("placeholder_image", "Image encore au stade de placeholder.", blockPath);
+      }
+      const searchableContent = [block.heading, block.contentSummary, block.callToActionLabel || "", block.imagePlaceholder || ""].join(" ");
+      if (DANGEROUS_CONTENT_PATTERN.test(searchableContent)) {
+        addBlocker("dangerous_content", "Contenu HTML, script ou attribut dangereux détecté.", blockPath);
+      }
+      if (UNVERIFIED_COMMERCIAL_PATTERN.test(searchableContent)) {
+        addWarning("commercial_claim_review", "Affirmation commerciale à confirmer avec une donnée réelle avant publication.", blockPath);
+      }
+      if (block.callToActionHref) {
+        const href = block.callToActionHref.trim();
+        const isFragment = href.startsWith("#") && href.length > 1;
+        const isInternal = href.startsWith("/") && !href.startsWith("//");
+        if (!isFragment && !isInternal) {
+          addBlocker("unsafe_link", `Lien non autorisé : ${href}.`, `${blockPath}.callToActionHref`);
+        } else if (isInternal && !pageSlugs.has(href)) {
+          addBlocker("unknown_internal_link", `Lien interne sans page correspondante : ${href}.`, `${blockPath}.callToActionHref`);
+        } else if (isFragment) {
+          addWarning("fragment_link_review", `Ancre à vérifier dans le canvas : ${href}.`, `${blockPath}.callToActionHref`);
+        }
+      }
+    }
+  }
+
+  const colors = [
+    ["paletteHint.primary", tree.paletteHint.primary],
+    ["paletteHint.secondary", tree.paletteHint.secondary],
+    ["paletteHint.background", tree.paletteHint.background],
+  ] as const;
+  for (const [path, value] of colors) {
+    if (!HEX_COLOR_PATTERN.test(value)) addBlocker("invalid_color", `Couleur HEX invalide : ${value}.`, path);
+  }
+  if (tree.pages.length > 0 && tree.pages.every((page) => page.title.trim() && page.blocks.every((block) => block.heading.trim() && block.contentSummary.trim()))) {
+    passed.push("Pages, titres de sections et contenus non vides");
+  }
+  if (new Set(tree.pages.map((page) => page.slug)).size === tree.pages.length) passed.push("Slugs de pages uniques");
+  if (colors.every(([, value]) => HEX_COLOR_PATTERN.test(value))) passed.push("Palette HEX valide");
+  if (!blockers.some((issue) => issue.code === "dangerous_content" || issue.code === "unsafe_link")) passed.push("Aucun script, iframe ou lien dangereux détecté");
+  passed.push("Contrôle responsive réel réservé à la vérification du canvas");
+
+  return {
+    status: blockers.length ? "blocked" : warnings.length ? "warning" : "ready",
+    passed,
+    warnings,
+    blockers,
+    plannedChanges,
+    responsiveStatus: "à vérifier",
+  };
+}
+
 export const AI_SITE_VARIANTS_RESPONSE_SCHEMA = z.object({
   variantA: AI_SITE_TREE_SCHEMA, // Storytelling approach
   variantB: AI_SITE_TREE_SCHEMA, // Direct conversion approach
@@ -95,6 +200,14 @@ export const AI_SITE_VARIANTS_RESPONSE_SCHEMA = z.object({
     responsiveCheck: z.string(),
     accessibilityHints: z.array(z.string()),
     contrastCheck: z.string(),
+    qualityGate: z.object({
+      status: z.enum(["ready", "warning", "blocked"]),
+      passed: z.array(z.string()),
+      warnings: z.array(z.object({ code: z.string(), message: z.string(), path: z.string().optional() })),
+      blockers: z.array(z.object({ code: z.string(), message: z.string(), path: z.string().optional() })),
+      plannedChanges: z.array(z.string()),
+      responsiveStatus: z.literal("à vérifier"),
+    }),
   }),
 });
 

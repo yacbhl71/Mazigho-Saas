@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
-import { SAMPLE_BRIEFS, PROJECT_TYPES, type AiSiteBrief, type AiSiteVariantsResponse, type AiSiteTree } from "@shared/aiSiteWorkshop";
+import { SAMPLE_BRIEFS, PROJECT_TYPES, evaluateAiSiteTreeQuality, type AiSiteBrief, type AiSiteVariantsResponse, type AiSiteTree } from "@shared/aiSiteWorkshop";
 import { Sparkles, FileCheck, ArrowRight, RefreshCw, CheckCircle2, Eye, ShieldAlert, Check, Image as ImageIcon, Download, FileText, History, Trash2, Split } from "lucide-react";
 
 interface AiSiteWorkshopPanelProps {
@@ -148,6 +148,7 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
   };
 
   const activeEditableTree = activeVariantTab === "variantA" ? editableTreeA : editableTreeB;
+  const activeQualityGate = activeEditableTree ? evaluateAiSiteTreeQuality(activeEditableTree) : null;
 
   const setActiveEditableTree = (updater: (prev: AiSiteTree | null) => AiSiteTree | null) => {
     if (activeVariantTab === "variantA") {
@@ -326,18 +327,27 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
     printWindow.document.close();
   };
 
+  const escapeHtml = (value: string) => value.replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character] || character);
+  const safeHref = (value?: string) => {
+    const href = (value || "#").trim();
+    return href.startsWith("/") && !href.startsWith("//") || href.startsWith("#") ? href : "#";
+  };
+  const safeColor = (value: string, fallback: string) => /^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/.test(value) ? value : fallback;
+
   const handleOpenInCanvas = () => {
-    if (!activeEditableTree || !operatorValidated) return;
+    if (!activeEditableTree || !operatorValidated || activeQualityGate?.status === "blocked") return;
+    const primaryColor = safeColor(activeEditableTree.paletteHint.primary, "#123F2E");
+    const backgroundColor = safeColor(activeEditableTree.paletteHint.background, "#F4EFE5");
     const homePage = activeEditableTree.pages[0];
     const sectionsHtml = homePage.blocks
       .map(
         (b) => `
       <section style="padding: 4rem 2rem; border-bottom: 1px solid rgba(0,0,0,0.06); background: #ffffff;">
         <div style="max-width: 1000px; margin: 0 auto; text-align: center;">
-          ${b.imageUrl ? `<div style="margin-bottom: 1.5rem;"><img src="${b.imageUrl}" alt="${b.heading}" style="max-width: 100%; height: auto; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.08);" /></div>` : b.imagePlaceholder ? `<div style="margin-bottom: 1.5rem; padding: 1rem; background: #F4EFE5; border-radius: 8px; font-size: 0.85rem; color: #5B4638; border: 1px dashed #B9653E;">[Placeholder image : ${b.imagePlaceholder}]</div>` : ''}
-          <h2 style="font-size: 2.25rem; font-weight: 700; margin-bottom: 1rem; color: ${activeEditableTree.paletteHint.primary};">${b.heading}</h2>
-          <p style="font-size: 1.125rem; line-height: 1.6; color: #5B4638; max-width: 700px; margin: 0 auto 1.5rem auto;">${b.contentSummary}</p>
-          ${b.callToActionLabel ? `<a href="${b.callToActionHref || '#'}" style="display: inline-block; background: ${activeEditableTree.paletteHint.primary}; color: #F4EFE5; padding: 0.75rem 1.75rem; border-radius: 8px; font-weight: 600; text-decoration: none;">${b.callToActionLabel}</a>` : ''}
+          ${b.imageUrl ? `<div style="margin-bottom: 1.5rem;"><img src="${escapeHtml(b.imageUrl)}" alt="${escapeHtml(b.heading)}" style="max-width: 100%; height: auto; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.08);" /></div>` : b.imagePlaceholder ? `<div style="margin-bottom: 1.5rem; padding: 1rem; background: #F4EFE5; border-radius: 8px; font-size: 0.85rem; color: #5B4638; border: 1px dashed #B9653E;">[Placeholder image : ${escapeHtml(b.imagePlaceholder)}]</div>` : ''}
+          <h2 style="font-size: 2.25rem; font-weight: 700; margin-bottom: 1rem; color: ${primaryColor};">${escapeHtml(b.heading)}</h2>
+          <p style="font-size: 1.125rem; line-height: 1.6; color: #5B4638; max-width: 700px; margin: 0 auto 1.5rem auto;">${escapeHtml(b.contentSummary)}</p>
+          ${b.callToActionLabel ? `<a href="${escapeHtml(safeHref(b.callToActionHref))}" style="display: inline-block; background: ${primaryColor}; color: #F4EFE5; padding: 0.75rem 1.75rem; border-radius: 8px; font-weight: 600; text-decoration: none;">${escapeHtml(b.callToActionLabel)}</a>` : ''}
         </div>
       </section>
     `
@@ -345,10 +355,10 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
       .join("\n");
 
     const fullHtml = `
-      <div class="ai-workshop-root" style="font-family: 'Inter', sans-serif; background: ${activeEditableTree.paletteHint.background}; color: ${activeEditableTree.paletteHint.primary}; margin: 0; padding: 0;">
-        <header style="background: ${activeEditableTree.paletteHint.primary}; color: ${activeEditableTree.paletteHint.background}; padding: 2.5rem 2rem; text-align: center;">
-          <h1 style="font-size: 2.5rem; margin-bottom: 0.5rem; font-weight: 800;">${activeEditableTree.projectName}</h1>
-          <p style="font-size: 1.1rem; opacity: 0.9;">${activeEditableTree.signature || ''}</p>
+      <div class="ai-workshop-root" style="font-family: 'Inter', sans-serif; background: ${backgroundColor}; color: ${primaryColor}; margin: 0; padding: 0;">
+        <header style="background: ${primaryColor}; color: ${backgroundColor}; padding: 2.5rem 2rem; text-align: center;">
+          <h1 style="font-size: 2.5rem; margin-bottom: 0.5rem; font-weight: 800;">${escapeHtml(activeEditableTree.projectName)}</h1>
+          <p style="font-size: 1.1rem; opacity: 0.9;">${escapeHtml(activeEditableTree.signature || '')}</p>
         </header>
         <main>
           ${sectionsHtml}
@@ -360,7 +370,7 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
     `;
 
     const css = `
-      body { background: ${activeEditableTree.paletteHint.background}; margin: 0; }
+      body { background: ${backgroundColor}; margin: 0; }
       .ai-workshop-root { box-sizing: border-box; }
     `;
 
@@ -811,12 +821,23 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
               <FileCheck className="w-4 h-4 text-amber-700 dark:text-amber-400" />
               <span>3. Rapport de Contrôle & Audit Stratégique (Variantes A & B)</span>
             </div>
-            <p className="text-[11px] leading-5">{variantsResult.report.generatedContentSummary}</p>
-            <div className="space-y-1.5 text-[11px] pt-1 border-t border-amber-200/60">
-              <p><strong>Responsive :</strong> {variantsResult.report.responsiveCheck}</p>
-              <p><strong>Contraste :</strong> {variantsResult.report.contrastCheck}</p>
-              <p><strong>Accessibilité :</strong> {variantsResult.report.accessibilityHints.join(" · ")}</p>
-            </div>
+              <p className="text-[11px] leading-5">{variantsResult.report.generatedContentSummary}</p>
+              <div className="space-y-1.5 text-[11px] pt-1 border-t border-amber-200/60">
+                <p><strong>Responsive :</strong> {variantsResult.report.responsiveCheck}</p>
+                <p><strong>Contraste :</strong> {variantsResult.report.contrastCheck}</p>
+                <p><strong>Accessibilité :</strong> {variantsResult.report.accessibilityHints.join(" · ")}</p>
+              </div>
+              {activeQualityGate && (
+                <div className="space-y-2 pt-2 border-t border-amber-200/60">
+                  <p className={`font-bold ${activeQualityGate.status === "blocked" ? "text-red-700" : activeQualityGate.status === "warning" ? "text-amber-800" : "text-emerald-700"}`}>
+                    Quality gate : {activeQualityGate.status === "blocked" ? "IMPORT BLOQUÉ" : activeQualityGate.status === "warning" ? "AVERTISSEMENTS À RELIRE" : "PRÊT POUR LA REVUE HUMAINE"}
+                  </p>
+                  {activeQualityGate.passed.length > 0 && <p><strong>Contrôles réussis :</strong> {activeQualityGate.passed.join(" · ")}</p>}
+                  {activeQualityGate.warnings.length > 0 && <p className="text-amber-800"><strong>Avertissements :</strong> {activeQualityGate.warnings.map((issue) => issue.message).join(" · ")}</p>}
+                  {activeQualityGate.blockers.length > 0 && <p className="text-red-700"><strong>Blocages :</strong> {activeQualityGate.blockers.map((issue) => issue.message).join(" · ")}</p>}
+                  <p><strong>Modifications prévues :</strong> {activeQualityGate.plannedChanges.join(" · ")}</p>
+                </div>
+              )}
           </div>
 
           {/* Operator sign-off & Import button */}
@@ -825,17 +846,18 @@ export function AiSiteWorkshopPanel({ onOpenDraftInCanvas }: AiSiteWorkshopPanel
               <input
                 type="checkbox"
                 checked={operatorValidated}
+                disabled={activeQualityGate?.status === "blocked"}
                 onChange={(e) => setOperatorValidated(e.target.checked)}
                 className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500"
               />
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                Je certifie avoir vérifié l'arborescence de la {activeVariantTab === "variantA" ? "Variante A" : "Variante B"}, les textes et les illustrations générées. J'autorise l'importation de ce brouillon dans le constructeur (aucune publication automatique).
+                Je certifie avoir vérifié l'arborescence de la {activeVariantTab === "variantA" ? "Variante A" : "Variante B"}, les textes et les illustrations générées, ainsi que le rendu responsive dans le canvas. J'autorise l'importation de ce brouillon (aucune publication automatique).
               </span>
             </label>
 
             <button
               type="button"
-              disabled={!operatorValidated}
+              disabled={!operatorValidated || activeQualityGate?.status === "blocked"}
               onClick={handleOpenInCanvas}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-slate-950 hover:bg-slate-800 disabled:opacity-40 text-white rounded-xl font-bold text-xs transition-colors shadow-md"
             >
