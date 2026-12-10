@@ -55,7 +55,7 @@ const isPublicStorefront = typeof window !== "undefined"
   && !["studio.mazigho.com", "studio.mazigho.ch", "mazigho-studio-preview-2026.pages.dev"].includes(currentFrontendHostname)
   && !isCloudflareStudioPreview;
 const previewApiOrigin = isCloudflareStudioPreview
-  ? "https://attractive-mercy-production-0478c1eb.up.railway.app"
+  ? "https://mazigho-saas-staging-screenshot-builder.up.railway.app"
   : "";
 const trpcUrl = isPublicStorefront
   ? "/api/trpc"
